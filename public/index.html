@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
@@ -756,7 +757,7 @@ footer.hint{
       <p>Il pulsante <b>🔗 Trova su Federnuoto FVG</b> apre la pagina dei comunicati del comitato regionale in una nuova scheda, per cercare e scaricare la gara.</p>
 
       <h3>Modificare orari e impostazioni</h3>
-      <p>Serve passare in <b>🛡️ Amministratore</b> inserendo il PIN (solo chi lo conosce). Da lì puoi cambiare corsie/stacco tempi e correggere manualmente l'orario di una batteria: tutte quelle successive nella stessa parte si ricalcolano, anche se erano state modificate manualmente.</p>
+      <p>Serve passare in <b>🛡️ Amministratore</b> inserendo la frase segreta (solo chi la conosce). Da lì puoi cambiare corsie/stacco tempi e correggere manualmente l'orario di una batteria: tutte quelle successive nella stessa parte si ricalcolano, anche se erano state modificate manualmente.</p>
 
       <h3>Come si calcolano gli orari</h3>
       <p>Se una batteria non si disputa, chi può modificare gli orari può toccare <b>Non elaborare</b> sulla sua riga. La batteria resta in elenco come <b>Esclusa</b>, con l'orario vuoto. Il calcolo passa direttamente da una batteria attiva alla successiva, rispettando gli orari manuali. Tocca <b>Ripristina</b> per reinserirla: se nel frattempo non hai cambiato il programma, ritrovi gli stessi orari. Se cambi il numero di corsie, vengono create nuove batterie, tutte attive.</p>
@@ -790,7 +791,7 @@ footer.hint{
         <img src="brand-enrico.webp" alt="Sviluppato da Enrico R." width="80" height="96">
         <div>
           <b>Orari·Batterie</b>
-          <span>Versione 1.1.5 — 14/12/2026</span>
+          <span>Versione 1.1.6 — 14/12/2026</span>
         </div>
       </div>
     </div>
@@ -978,7 +979,7 @@ footer.hint{
     <img src="brand-enrico.webp" alt="Sviluppato da Enrico R." width="80" height="96">
     <div>
       <b>Orari·Batterie</b>
-      <span>Versione 1.1.5 — 14/12/2026</span>
+      <span>Versione 1.1.6 — 14/12/2026</span>
     </div>
   </div>
 </footer>
@@ -999,6 +1000,7 @@ const firebaseConfig = {
 };
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
+const auth = firebase.auth();
 
 function getClientId(){
   let id = localStorage.getItem('client_id');
@@ -1014,7 +1016,7 @@ const monitoratiRef = db.ref('monitorati/' + CLIENT_ID);
 /* ============================================================
    MODALITA' MULTI-UTENTE INDIPENDENTE (owner-controlled)
    Se disattiva (default): tutti condividono lo stesso /session,
-   solo l'operatore (PIN) puo' caricare/modificare.
+   solo l'Amministratore puo' caricare/modificare.
    Se attiva: ognuno ha il proprio /sessions/{clientId}, puo'
    caricare e modificare liberamente SOLO i propri dati.
    ============================================================ */
@@ -1153,16 +1155,44 @@ function canEdit(){ return UNLOCKED || MULTI_CLIENT; }
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 /* ============================================================
-   MODALITA' AMMINISTRATORE (PIN) — gate soft: solo chi sblocca puo'
+   MODALITA' AMMINISTRATORE (frase segreta) — solo chi sblocca puo'
    caricare PDF, cambiare impostazioni, modificare orari (in
    modalita' condivisa; in modalita' multi-utente puo' farlo
    chiunque, ma solo sui propri dati).
-   Il PIN viaggia nel payload di scrittura e viene verificato
-   dalle regole del Realtime Database (vedi database.rules.json).
+   La frase NON e' nel codice: sta in /config/adminPass, illeggibile
+   dal sito. Allo sblocco il browser ottiene un accesso anonimo
+   Firebase e scrive la frase in /admins/{uid}: le regole accettano
+   la scrittura solo se coincide e da quel momento consentono le
+   modifiche a quell'uid (vedi database.rules.json e DEPLOY.md).
    ============================================================ */
-const OPERATOR_PIN = "556699"; // <-- imposta un PIN reale prima del deploy, uguale a quello in database.rules.json
-let UNLOCKED = localStorage.getItem('op_unlocked') === '1';
+let UNLOCKED = false;
+let ADMIN_UID = null;
+localStorage.removeItem('op_unlocked');
 
+function impostaAdmin(attivo, uid){
+  ADMIN_UID = attivo ? uid : null;
+  if(UNLOCKED === attivo) return;
+  UNLOCKED = attivo;
+  updateLockUI();
+}
+
+// Al caricamento: se questo browser era gia' Amministratore, riconferma
+// la frase salvata (fallisce se nel frattempo e' stata cambiata).
+function verificaAdmin(user, tentativo){
+  if(!user){ impostaAdmin(false); return; }
+  const ref = db.ref('admins/' + user.uid);
+  ref.once('value').then(snap => {
+    const frase = snap.val();
+    if(typeof frase !== 'string') return;
+    return ref.set(frase).then(
+      () => impostaAdmin(true, user.uid),
+      () => ref.remove().catch(()=>{})
+    );
+  }).catch(() => {
+    if(!tentativo) setTimeout(() => verificaAdmin(auth.currentUser, 1), 1500);
+  });
+}
+auth.onAuthStateChanged(user => verificaAdmin(user));
 
 function updateLockUI(){
   const btn = document.getElementById('btnLock');
@@ -1187,21 +1217,32 @@ function updateLockUI(){
   }
   render();
 }
-document.getElementById('btnLock').addEventListener('click', ()=>{
+document.getElementById('btnLock').addEventListener('click', async ()=>{
   if(UNLOCKED){
-    UNLOCKED = false;
-    localStorage.removeItem('op_unlocked');
-    updateLockUI();
+    const uid = ADMIN_UID;
+    impostaAdmin(false);
+    if(uid) db.ref('admins/' + uid).remove().catch(()=>{});
     return;
   }
-  const p = prompt('PIN Amministratore:');
+  const p = prompt('Frase segreta Amministratore:');
   if(p === null) return;
-  if(p === OPERATOR_PIN){
-    UNLOCKED = true;
-    localStorage.setItem('op_unlocked','1');
-    updateLockUI();
-  } else {
-    alert('PIN errato.');
+  const frase = p.trim().toLowerCase();
+  if(!frase){ alert('Frase errata.'); return; }
+  try {
+    const cred = await auth.signInAnonymously();
+    const uid = cred.user.uid;
+    await db.ref('admins/' + uid).set(frase);
+    impostaAdmin(true, uid);
+  } catch(err){
+    const code = String((err && err.code) || '');
+    const msg = String((err && err.message) || err || '');
+    if(code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation'){
+      alert('Accesso anonimo non attivo nel progetto Firebase (vedi DEPLOY.md).');
+    } else if(/permission/i.test(code + ' ' + msg)){
+      alert('Frase errata.');
+    } else {
+      alert('Sblocco non riuscito: ' + msg);
+    }
   }
 });
 
@@ -2637,7 +2678,7 @@ async function risImportaBlob(blob, info){
   };
   const testo = risImpacchetta(nuove);
   risVerificaImportConsentito();
-  await RIS_REF.update({ ['gare/'+info.gk]: gara, ['perf/'+info.gk]: testo, _pin: OPERATOR_PIN });
+  await RIS_REF.update({ ['gare/'+info.gk]: gara, ['perf/'+info.gk]: testo, _pin: null });
   RIS.gare = { ...(RIS.gare || {}), [info.gk]: gara };
   RIS.perf.set(info.gk, { i: gara.importatoIl, lista: risSpacchetta(testo, info.gk) });
   risCacheScrivi(new Map([[info.gk, { i: gara.importatoIl, s: testo }]]), []);
@@ -2741,7 +2782,7 @@ function risRenderArchivio(){
   el.innerHTML = `<p class="ris-nota">${escapeHtml(risNotaArchivio())}</p>` + gare.map(([gk,g])=>`<div class="fed-item">
       <div>
         <div class="fed-item-title">${escapeHtml(g.titolo || g.file || gk)}</div>
-        <div class="fed-item-meta">${risDataIt(g.data)}${g.vasca ? ` · vasca ${g.vasca} m` : ''} · ${g.n||0} risultati${g.duplicati ? ` (+${g.duplicati} già presenti)` : ''} · importata il ${g.importatoIl ? new Date(g.importatoIl).toLocaleDateString('it-IT') : '—'} da ${escapeHtml(g.operatore || '—')}</div>
+        <div class="fed-item-meta">${risDataIt(g.data)}${g.vasca ? ` · vasca ${escapeHtml(g.vasca)} m` : ''} · ${escapeHtml(g.n||0)} risultati${g.duplicati ? ` (+${escapeHtml(g.duplicati)} già presenti)` : ''} · importata il ${g.importatoIl ? new Date(g.importatoIl).toLocaleDateString('it-IT') : '—'} da ${escapeHtml(g.operatore || '—')}</div>
       </div>
       <button class="btn small danger" data-gk="${escapeHtml(gk)}" title="Elimina dall'archivio"${RIS_IMPORT.inCorso ? ' disabled' : ''}>🗑️</button>
     </div>`).join('');
@@ -2755,7 +2796,7 @@ async function risEliminaGara(gk){
   if(!confirm(`Eliminare dall'archivio "${g.titolo || g.file}" e i suoi ${g.n||0} risultati?\n\n` +
       'I risultati che altre gare avevano scartato perché già presenti in questa non vengono ripristinati: per recuperarli elimina e reimporta anche quelle gare.')) return;
   try{
-    await RIS_REF.update({ ['gare/'+gk]: null, ['perf/'+gk]: null, _pin: OPERATOR_PIN });
+    await RIS_REF.update({ ['gare/'+gk]: null, ['perf/'+gk]: null, _pin: null });
     const gare = { ...RIS.gare };
     delete gare[gk];
     RIS.gare = gare;
@@ -3267,7 +3308,7 @@ document.getElementById('btnSavePiscine').addEventListener('click', async ()=>{
   }
   if(!nuove.length){ alert('Inserisci almeno una piscina.'); return; }
   try{
-    await settingsGlobalRef.update({ piscine: nuove, _pin: OPERATOR_PIN });
+    await settingsGlobalRef.update({ piscine: nuove, _pin: null });
   }catch(err){
     console.error(err);
     alert('Salvataggio piscine non riuscito: '+err.message);
@@ -3318,13 +3359,13 @@ async function propagaPiscineAlleSessioni(nuove, rinomine){
         : `Piscina rinominata in "${piscina.nome}"`,
       timestamp:new Date().toISOString(), operatore:getOperatore()
     };
-    return { ...val, meta, meeting, lastEdit };
+    return { ...val, meta, meeting, lastEdit, _pin: null };
   };
 
   let aggiornate = 0;
   const condivisa = aggiorna((await db.ref('session').once('value')).val());
   if(condivisa){
-    await db.ref('session').set({ ...condivisa, _pin: OPERATOR_PIN });
+    await db.ref('session').set(condivisa);
     aggiornate++;
   }
   const personali = (await sessionsRootRef.once('value')).val() || {};
@@ -3364,7 +3405,7 @@ function ricostruisciBatterie(meeting, corsie){
 document.getElementById('setMultiClient').addEventListener('change', async (e)=>{
   if(!UNLOCKED) { e.target.checked = MULTI_CLIENT; return; }
   const enable = e.target.checked;
-  await settingsGlobalRef.update({ multiClient: enable, _pin: OPERATOR_PIN });
+  await settingsGlobalRef.update({ multiClient: enable, _pin: null });
   await pushAuditLog({
     tipo:'multiclient',
     dettaglio: enable ? 'Modalità multi-utente ATTIVATA (ogni utente indipendente)' : 'Modalità multi-utente DISATTIVATA (torna condivisa)',
@@ -3482,7 +3523,7 @@ async function salvaSessione(modifiche = {}){
   const {meta, meeting, lastEdit} = {...STATE, ...modifiche};
   SUPPRESS_REMOTE = true;
   try{
-    await sessionRef.set({ meta, meeting, lastEdit, _pin: OPERATOR_PIN });
+    await sessionRef.set({ meta, meeting, lastEdit });
     Object.assign(STATE, modifiche);
   }finally{
     SUPPRESS_REMOTE = false;
@@ -3529,7 +3570,7 @@ document.getElementById('btnWipeMonitor').addEventListener('click', async ()=>{
   }
 
   await tentativo('monitorati', monitoratiRootRef.remove());
-  await tentativo('session condivisa', db.ref('session').set({ _pin: OPERATOR_PIN }));
+  await tentativo('session condivisa', db.ref('session').remove());
   await tentativo('sessions multi-utente', sessionsRootRef.remove());
   await tentativo('banner manutenzione', maintenanceRef.set({ ts: Date.now(), operatore: getOperatore() }));
   await tentativo('log modifiche', pushAuditLog({
@@ -3788,18 +3829,18 @@ function render(){
 
   let html = '';
   const luogo = STATE.meta.piscina || STATE.meta.luogoPdf;
-  if(luogo) html += `<div class="luogo-gara">📍 ${escapeHtml(luogo)} · ${STATE.meta.corsie} corsie</div>`;
+  if(luogo) html += `<div class="luogo-gara">📍 ${escapeHtml(luogo)} · ${escapeHtml(STATE.meta.corsie)} corsie</div>`;
   STATE.meeting.forEach((parte,pIdx)=>{
     const fine = parte.eventi.flatMap(ev=>ev.batterie).reverse().find(b=>!b.esclusa);
     html += `<section class="block">
       <div class="parte-header">
-        <div class="titolo">Parte <span class="n">${parte.parte}</span> — ${fmtDataIt(parte.data)}</div>
-        <div class="orari">Inizio ${parte.oraInizioOriginale} · ${fine?`ultima batteria ${fmtHM(new Date(fine.orario))}`:'nessuna batteria in programma'}</div>
+        <div class="titolo">Parte <span class="n">${escapeHtml(parte.parte)}</span> — ${escapeHtml(fmtDataIt(parte.data))}</div>
+        <div class="orari">Inizio ${escapeHtml(parte.oraInizioOriginale)} · ${fine?`ultima batteria ${fmtHM(new Date(fine.orario))}`:'nessuna batteria in programma'}</div>
       </div>`;
     parte.eventi.forEach((ev,eIdx)=>{
       const nAtleti = ev.batterie.reduce((s,b)=>s+b.atleti.length,0);
       html += `<div class="evento">
-        <div class="evento-titolo">${ev.specialita} <span class="badge-count">(${nAtleti} atleti · ${ev.batterie.length} batterie)</span></div>
+        <div class="evento-titolo">${escapeHtml(ev.specialita)} <span class="badge-count">(${escapeHtml(nAtleti)} atleti · ${escapeHtml(ev.batterie.length)} batterie)</span></div>
         <table class="batterie">
           <thead><tr><th>Batteria</th><th>Orario</th><th>Atleti</th><th></th></tr></thead>
           <tbody>`;
@@ -3812,11 +3853,11 @@ function render(){
         const detailId = `detail_${key}`;
         const perCorsia = dettagliPerCorsia.has(detailId);
         html += `<tr class="batteria-row ${isPast?'past':''} ${isCurrent?'current':''}" id="${rowId}">
-          <td class="batteria-numero">${b.numero}<span class="tot">/${b.totale}</span>${b.esclusa?'<span class="stato-esclusa">Esclusa</span>':''}</td>
+          <td class="batteria-numero">${escapeHtml(b.numero)}<span class="tot">/${escapeHtml(b.totale)}</span>${b.esclusa?'<span class="stato-esclusa">Esclusa</span>':''}</td>
           <td>${b.esclusa?'':`<input type="time" class="orario-input ${b.manuale?'manual':''}" value="${fmtHM(orarioDate)}"
               ${!canEdit()?'disabled':''}
               onchange="onOrarioEdit(${pIdx},${eIdx},${bIdx},this.value)">`}</td>
-          <td class="n-atleti">${b.atleti.length} corsie</td>
+          <td class="n-atleti">${escapeHtml(b.atleti.length)} corsie</td>
           <td><div class="azioni-batteria"><button class="expand-btn" onclick="toggleDetail('${detailId}')">dettaglio</button>
             ${canEdit()?`<button type="button" class="btn small btn-esclusione" ${esclusioneInSalvataggio?'disabled':''}
               onclick="cambiaEsclusione(${pIdx},${eIdx},${bIdx})">${b.esclusa?'Ripristina':'Non elaborare'}</button>`:''}</div></td>
@@ -3897,7 +3938,7 @@ function renderMonitor(){
 
   // datalist
   const dl = document.getElementById('atletiDatalist');
-  dl.innerHTML = tuttiINomiAtleti().map(n=>`<option value="${n}">`).join('');
+  dl.innerHTML = tuttiINomiAtleti().map(n=>`<option value="${escapeHtml(n)}">`).join('');
 
   const chips = document.getElementById('monitorChips');
   if(!STATE.monitorati.length){
@@ -3920,7 +3961,7 @@ function renderMonitor(){
     gare.sort((a,b)=>a.orario-b.orario);
     if(!gare.length) return `<div class="monitor-atleta"><h3>${escapeHtml(nome)}</h3><div class="monitor-empty">Nessuna gara trovata nel documento caricato.</div></div>`;
     return `<div class="monitor-atleta"><h3>${escapeHtml(nome)}</h3><table class="mini">
-      ${gare.map(g=>`<tr class="monitor-race-row" data-detail-id="detail_${g.pIdx}-${g.eIdx}-${g.bIdx}" title="Clicca per vedere il dettaglio della batteria"><td>${g.specialita}</td><td>${g.numero}/${g.totale}</td><td class="t">${g.esclusa?'Esclusa':fmtHM(g.orario)}</td><td style="color:var(--text-faint)">${fmtDataIt(g.data)}</td></tr>`).join('')}
+      ${gare.map(g=>`<tr class="monitor-race-row" data-detail-id="detail_${g.pIdx}-${g.eIdx}-${g.bIdx}" title="Clicca per vedere il dettaglio della batteria"><td>${escapeHtml(g.specialita)}</td><td>${escapeHtml(g.numero)}/${escapeHtml(g.totale)}</td><td class="t">${g.esclusa?'Esclusa':fmtHM(g.orario)}</td><td style="color:var(--text-faint)">${escapeHtml(fmtDataIt(g.data))}</td></tr>`).join('')}
     </table></div>`;
   }).join('');
 
