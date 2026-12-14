@@ -515,12 +515,24 @@ tr.batteria-row.current td:first-child::before{
 .orario-input.manual{border-color:var(--lane-yellow); color:var(--lane-yellow);}
 
 .n-atleti{color:var(--text-dim); font-size:12.5px;}
-.azioni-batteria{display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px;}
+.azioni-batteria{display:flex; align-items:center; flex-wrap:nowrap; gap:8px;}
 .stato-esclusa{display:block; font-size:11px; font-family:var(--sans); color:var(--text-dim);}
 .expand-btn{
-  background:none; border:none; color:var(--water-bright); cursor:pointer; font-size:12px;
-  text-decoration:underline; padding:0; font-family:var(--sans);
+  background:none; border:1px solid var(--line); border-radius:6px; color:var(--water-bright); cursor:pointer;
+  font-size:13px; font-weight:600; padding:0 12px; min-height:40px; font-family:var(--sans); white-space:nowrap;
 }
+.btn-esclusione{
+  flex:0 0 auto; width:40px; height:40px; padding:0; display:inline-flex; align-items:center; justify-content:center;
+  background:none; border:1px solid var(--line); border-radius:6px; color:var(--water-bright); cursor:pointer;
+}
+.btn-esclusione .barra{display:none;}
+.btn-esclusione.esclusa{color:var(--text-faint); border-color:#D32F2F;}
+.btn-esclusione.esclusa .barra{display:inline;}
+.btn-esclusione:disabled{opacity:.5; cursor:wait;}
+table.batterie{table-layout:fixed;}
+table.batterie th.col-num{width:84px;}
+table.batterie th.col-ora{width:128px;}
+table.batterie th.col-azioni{width:150px;}
 tr.atleti-detail td{padding:0 8px 14px 8px; border-bottom:1px solid rgba(30,74,102,.35);}
 .ordine-batteria{display:flex; align-items:center; gap:6px; padding:6px 0; font-size:12px; color:var(--text-dim);}
 .ordine-batteria .btn[aria-pressed="true"]{background:var(--water); border-color:var(--water); color:white; font-weight:700; text-decoration:underline;}
@@ -549,16 +561,14 @@ table.atleti-detail-table td.t{font-family:var(--mono); font-weight:700; color:v
 table.atleti-detail-table td.t.no-time{color:var(--text-faint); font-weight:500; font-style:italic; font-family:var(--sans);}
 @media (max-width:600px){
   .evento{padding-left:8px; padding-right:8px;}
-  .azioni-batteria{flex-direction:column; align-items:stretch; gap:4px;}
-  .azioni-batteria .expand-btn{
-    box-sizing:border-box; width:100%; min-height:44px; padding:8px 4px;
-    border:1px solid var(--line); border-radius:6px; text-decoration:none;
-    font-weight:600;
-  }
-  .azioni-batteria .btn-esclusione{
-    box-sizing:border-box; width:100%; min-height:32px; justify-content:center;
-    padding:5px 4px; font-size:11px; white-space:nowrap;
-  }
+  .azioni-batteria{gap:4px;}
+  .azioni-batteria .expand-btn{flex:1 1 auto; min-width:0; min-height:44px; padding:0 4px;}
+  .azioni-batteria .btn-esclusione{width:44px; height:44px;}
+  table.batterie th{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; letter-spacing:0;}
+  table.batterie th.col-num{width:46px;}
+  table.batterie th.col-ora{width:98px;}
+  .parola-corsie{display:none;}
+  table.batterie th.col-azioni{width:122px;}
   table.batterie th, table.batterie td{padding-left:4px; padding-right:4px;}
   .orario-input{width:90px; min-width:90px; padding-left:2px; padding-right:2px;}
   tr.atleti-detail > td{padding-left:0; padding-right:0;}
@@ -780,7 +790,7 @@ footer.hint{
       <p>Serve passare in <b>🛡️ Amministratore</b> inserendo la frase segreta (solo chi la conosce). Da lì puoi cambiare corsie/stacco tempi e correggere manualmente l'orario di una batteria: tutte quelle successive nella stessa parte si ricalcolano, anche se erano state modificate manualmente.</p>
 
       <h3>Come si calcolano gli orari</h3>
-      <p>Se una batteria non si disputa, chi può modificare gli orari può toccare <b>Non elaborare</b> sulla sua riga. La batteria resta in elenco come <b>Esclusa</b>, con l'orario vuoto. Il calcolo passa direttamente da una batteria attiva alla successiva, rispettando gli orari manuali. Tocca <b>Ripristina</b> per reinserirla: se nel frattempo non hai cambiato il programma, ritrovi gli stessi orari. Se cambi il numero di corsie, vengono create nuove batterie, tutte attive.</p>
+      <p>Se una batteria non si disputa, chi può modificare gli orari può toccare il pulsante con il <b>cronometro ⏱</b> accanto a <b>dettaglio</b>. La batteria resta in elenco come <b>Esclusa</b>, con l'orario vuoto, e il cronometro appare barrato in rosso. Il calcolo passa direttamente da una batteria attiva alla successiva, rispettando gli orari manuali. Tocca di nuovo il cronometro barrato per reinserirla: se nel frattempo non hai cambiato il programma, ritrovi gli stessi orari. Se cambi il numero di corsie, vengono create nuove batterie, tutte attive.</p>
       <p>Con il metodo <b>Durata batterie + stacchi</b> (predefinito) l'inizio di una batteria è: inizio della batteria precedente (o orario ufficiale della parte, se è la prima) + durata della batteria precedente + stacco batteria + stacco specialità quando cambia specialità.</p>
       <p>La durata è il tempo d'iscrizione dell'atleta più lento. Se nella batteria c'è almeno un <b>S.T.</b> (senza tempo), si usa il maggiore tra questo e un tempo standard: il 90° percentile dei risultati in archivio per stessa distanza, stile, sesso e categoria; se in archivio non ci sono dati, il tempo più lento iscritto alla specialità o, in mancanza, una stima fissa.</p>
       <p>In <b>⚙️ Impostazioni → Metodo di calcolo</b> si può tornare al metodo <b>Classico</b> (solo stacchi fissi, senza durata delle batterie) e premere <b>Applica e ricalcola</b>. Le gare caricate prima della versione 1.1.0 restano col metodo classico finché non lo si cambia.</p>
@@ -811,7 +821,7 @@ footer.hint{
         <img src="brand-enrico.webp" alt="Sviluppato da Enrico R." width="80" height="96">
         <div>
           <b>Orari·Batterie</b>
-          <span>Versione 1.1.8 — 14/12/2026</span>
+          <span>Versione 1.1.9 — 14/12/2026</span>
         </div>
       </div>
     </div>
@@ -1000,7 +1010,7 @@ footer.hint{
     <img src="brand-enrico.webp" alt="Sviluppato da Enrico R." width="80" height="96">
     <div>
       <b>Orari·Batterie</b>
-      <span>Versione 1.1.8 — 14/12/2026</span>
+      <span>Versione 1.1.9 — 14/12/2026</span>
     </div>
   </div>
 </footer>
@@ -1032,6 +1042,7 @@ function getClientId(){
   return id;
 }
 const CLIENT_ID = getClientId();
+const ICONA_CRONOMETRO = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M12 2.5v3.5M18.5 6.5l1.5-1.5"/><path class="barra" d="M4 4l16 17" stroke="#D32F2F" stroke-width="2.6"/></svg>';
 const monitoratiRef = db.ref('monitorati/' + CLIENT_ID);
 
 /* ============================================================
@@ -3901,7 +3912,7 @@ function render(){
       html += `<div class="evento">
         <div class="evento-titolo">${escapeHtml(ev.specialita)} <span class="badge-count">(${escapeHtml(nAtleti)} atleti · ${escapeHtml(ev.batterie.length)} batterie)</span></div>
         <table class="batterie">
-          <thead><tr><th>Batteria</th><th>Orario</th><th>Atleti</th><th></th></tr></thead>
+          <thead><tr><th class="col-num">Batteria</th><th class="col-ora">Orario</th><th>Atleti</th><th class="col-azioni"></th></tr></thead>
           <tbody>`;
       ev.batterie.forEach((b,bIdx)=>{
         const orarioDate = new Date(b.orario);
@@ -3916,10 +3927,12 @@ function render(){
           <td>${b.esclusa?'':`<input type="time" class="orario-input ${b.manuale?'manual':''}" value="${fmtHM(orarioDate)}"
               ${!canEdit()?'disabled':''}
               onchange="onOrarioEdit(${pIdx},${eIdx},${bIdx},this.value)">`}</td>
-          <td class="n-atleti">${escapeHtml(b.atleti.length)} corsie</td>
-          <td><div class="azioni-batteria"><button class="expand-btn" onclick="toggleDetail('${detailId}')">dettaglio</button>
-            ${canEdit()?`<button type="button" class="btn small btn-esclusione" ${esclusioneInSalvataggio?'disabled':''}
-              onclick="cambiaEsclusione(${pIdx},${eIdx},${bIdx})">${b.esclusa?'Ripristina':'Non elaborare'}</button>`:''}</div></td>
+          <td class="n-atleti">${escapeHtml(b.atleti.length)}<span class="parola-corsie"> corsie</span></td>
+          <td><div class="azioni-batteria"><button type="button" class="expand-btn" onclick="toggleDetail('${detailId}')">dettaglio</button>
+            ${canEdit()?`<button type="button" class="btn-esclusione ${b.esclusa?'esclusa':''}" ${esclusioneInSalvataggio?'disabled':''}
+              title="${b.esclusa?'Batteria esclusa: tocca per ripristinarla':'Tocca per non elaborare questa batteria'}"
+              aria-label="${b.esclusa?'Ripristina batteria':'Non elaborare batteria'}"
+              onclick="cambiaEsclusione(${pIdx},${eIdx},${bIdx})">${ICONA_CRONOMETRO}</button>`:''}</div></td>
         </tr>
         <tr class="atleti-detail" id="${detailId}" style="display:${detailId===OPEN_DETAIL_ID?'table-row':'none'};"><td colspan="4">
           <div class="ordine-batteria" role="group" aria-label="Ordina atleti per">
