@@ -514,11 +514,15 @@ tr.batteria-row.current td:first-child::before{
 .orario-input.manual{border-color:var(--lane-yellow); color:var(--lane-yellow);}
 
 .n-atleti{color:var(--text-dim); font-size:12.5px;}
+.azioni-batteria{display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px;}
+.stato-esclusa{display:block; font-size:11px; font-family:var(--sans); color:var(--text-dim);}
 .expand-btn{
   background:none; border:none; color:var(--water-bright); cursor:pointer; font-size:12px;
   text-decoration:underline; padding:0; font-family:var(--sans);
 }
 tr.atleti-detail td{padding:0 8px 14px 8px; border-bottom:1px solid rgba(30,74,102,.35);}
+.ordine-batteria{display:flex; align-items:center; gap:6px; padding:6px 0; font-size:12px; color:var(--text-dim);}
+.ordine-batteria .btn[aria-pressed="true"]{background:var(--water); border-color:var(--water); color:white; font-weight:700; text-decoration:underline;}
 table.atleti-detail-table{
   width:100%; table-layout:fixed; border-collapse:collapse; font-size:12.5px;
   background:var(--navy-panel-2); border-radius:8px; overflow:hidden;
@@ -531,6 +535,8 @@ table.atleti-detail-table th{
 table.atleti-detail-table th.num, table.atleti-detail-table td.num{text-align:center; width:34px;}
 table.atleti-detail-table th.anno, table.atleti-detail-table td.anno{text-align:center; white-space:nowrap; width:56px;}
 table.atleti-detail-table th.t, table.atleti-detail-table td.t{text-align:right; width:100px;}
+table.atleti-detail-table th.corsia, table.atleti-detail-table td.corsia{text-align:center; width:64px;}
+table.atleti-detail-table td.corsia{font-family:var(--mono); font-weight:700;}
 table.atleti-detail-table td{padding:5px 10px; border-bottom:1px solid var(--line); color:var(--text);}
 table.atleti-detail-table tr:last-child td{border-bottom:none;}
 table.atleti-detail-table tr:nth-child(even) td{background:var(--navy-panel);}
@@ -542,13 +548,15 @@ table.atleti-detail-table td.t{font-family:var(--mono); font-weight:700; color:v
 table.atleti-detail-table td.t.no-time{color:var(--text-faint); font-weight:500; font-style:italic; font-family:var(--sans);}
 @media (max-width:600px){
   .evento{padding-left:8px; padding-right:8px;}
+  .azioni-batteria{flex-direction:column; align-items:flex-start;}
   table.batterie th, table.batterie td{padding-left:4px; padding-right:4px;}
   .orario-input{width:90px; min-width:90px; padding-left:2px; padding-right:2px;}
   tr.atleti-detail > td{padding-left:0; padding-right:0;}
   table.atleti-detail-table th, table.atleti-detail-table td{padding-left:3px; padding-right:3px;}
   table.atleti-detail-table th.num, table.atleti-detail-table td.num{width:22px;}
   table.atleti-detail-table th.anno, table.atleti-detail-table td.anno{width:39px;}
-  table.atleti-detail-table th.t, table.atleti-detail-table td.t{width:86px;}
+  table.atleti-detail-table th.t, table.atleti-detail-table td.t{width:70px;}
+  table.atleti-detail-table th.corsia, table.atleti-detail-table td.corsia{width:46px;}
 }
 
 /* Atleti monitorati */
@@ -627,7 +635,7 @@ footer.hint{
   }
   .print-header-title{background:#1B6F94; color:#fff; padding:8px 14px; font-size:16px; font-weight:800;}
   .print-header-info{padding:8px 14px; font-size:12.5px; color:#000;}
-  header.app, .banner, .monitor-search, .lane-rope, .toolbar, .settings-panel, .expand-btn, .last-edit, footer.hint{display:none !important;}
+  header.app, .banner, .monitor-search, .lane-rope, .toolbar, .settings-panel, .expand-btn, .btn-esclusione, .last-edit, footer.hint{display:none !important;}
   section.block{border:1px solid #999; break-inside:avoid;}
   .evento-titolo{color:#000;}
   tr.batteria-row.current{background:#eee;}
@@ -751,11 +759,14 @@ footer.hint{
       <p>Serve passare in <b>🛡️ Amministratore</b> inserendo il PIN (solo chi lo conosce). Da lì puoi cambiare corsie/stacco tempi e correggere manualmente l'orario di una batteria: tutte quelle successive nella stessa parte si ricalcolano, anche se erano state modificate manualmente.</p>
 
       <h3>Come si calcolano gli orari</h3>
+      <p>Se una batteria non si disputa, chi può modificare gli orari può toccare <b>Non elaborare</b> sulla sua riga. La batteria resta in elenco come <b>Esclusa</b>, con l'orario vuoto. Il calcolo passa direttamente da una batteria attiva alla successiva, rispettando gli orari manuali. Tocca <b>Ripristina</b> per reinserirla: se nel frattempo non hai cambiato il programma, ritrovi gli stessi orari. Se cambi il numero di corsie, vengono create nuove batterie, tutte attive.</p>
       <p>Con il metodo <b>Durata batterie + stacchi</b> (predefinito) l'inizio di una batteria è: inizio della batteria precedente (o orario ufficiale della parte, se è la prima) + durata della batteria precedente + stacco batteria + stacco specialità quando cambia specialità.</p>
       <p>La durata è il tempo d'iscrizione dell'atleta più lento. Se nella batteria c'è almeno un <b>S.T.</b> (senza tempo), si usa il maggiore tra questo e un tempo standard: il 90° percentile dei risultati in archivio per stessa distanza, stile, sesso e categoria; se in archivio non ci sono dati, il tempo più lento iscritto alla specialità o, in mancanza, una stima fissa.</p>
       <p>In <b>⚙️ Impostazioni → Metodo di calcolo</b> si può tornare al metodo <b>Classico</b> (solo stacchi fissi, senza durata delle batterie) e premere <b>Applica e ricalcola</b>. Le gare caricate prima della versione 1.1.0 restano col metodo classico finché non lo si cambia.</p>
 
       <h3>Piscine e corsie</h3>
+      <p>Apri il <b>dettaglio</b> di una batteria: a destra del tempo trovi la <b>corsia prevista</b>. I tempi più veloci occupano le corsie centrali, anche a batteria incompleta. Nelle vasche da 8 la numerazione va da 1 a 8; in quelle da 10 va da 0 a 9. A parità di tempo si mantiene l'ordine della lista; gli atleti senza tempo (S.T.) vengono dopo quelli con tempo.</p>
+      <p>Sopra l'elenco, tocca <b>Tempo</b> (predefinito) o <b>Corsia</b>: il pulsante evidenziato indica l'ordine attivo. La scelta vale solo per quella batteria e non cambia né le corsie né gli orari.</p>
       <p>Al caricamento del PDF l'app legge la piscina dalla riga "Concentramento" e, se la riconosce, usa il numero di corsie impostato per quella piscina. In <b>⚙️ Impostazioni</b> puoi scegliere un'altra piscina e premere <b>Applica e ricalcola</b>. L'Amministratore può aggiungere, modificare o eliminare le piscine (formato "Città - Piscina"): l'elenco vale per tutti gli utenti. Quando salva, le gare già caricate che usano una piscina con corsie diverse vengono ricalcolate automaticamente per tutti; le modifiche manuali agli orari di quelle gare vengono azzerate.</p>
       <p>Sempre in <b>⚙️ Impostazioni</b>, nella sezione <b>Manutenzione</b> (solo Amministratore), si trova <b>🧹 Pulizia totale</b>.</p>
 
@@ -779,7 +790,7 @@ footer.hint{
         <img src="brand-enrico.webp" alt="Sviluppato da Enrico R." width="80" height="96">
         <div>
           <b>Orari·Batterie</b>
-          <span>Versione 1.1.3 — 14/12/2026</span>
+          <span>Versione 1.1.5 — 14/12/2026</span>
         </div>
       </div>
     </div>
@@ -967,7 +978,7 @@ footer.hint{
     <img src="brand-enrico.webp" alt="Sviluppato da Enrico R." width="80" height="96">
     <div>
       <b>Orari·Batterie</b>
-      <span>Versione 1.1.3 — 14/12/2026</span>
+      <span>Versione 1.1.5 — 14/12/2026</span>
     </div>
   </div>
 </footer>
@@ -1115,6 +1126,7 @@ function attachSessionListener(){
     } else {
       STATE.meta = val.meta || metaDefault;
       STATE.meeting = val.meeting || [];
+      normalizzaMeeting(STATE.meeting);
       STATE.lastEdit = val.lastEdit || null;
     }
     syncSettingsFields();
@@ -1960,6 +1972,7 @@ function ricalcolaParte(parte, staccoBatteria, staccoSpecialita, metodo){
   let sforato = false;
   parte.eventi.forEach((ev, eIdx)=>{
     ev.batterie.forEach((b)=>{
+      if(b.esclusa) return; // conserva l'orario per il ripristino, senza usarlo come partenza o ancora
       if(b.manuale && b.orario){
         cursore = new Date(b.orario);
       } else if(cursore===null){
@@ -2006,7 +2019,10 @@ let STATE = {
   lastEdit: null
 };
 let OPEN_DETAIL_ID = null; // id della riga dettaglio batteria aperta (sopravvive ai re-render)
+const dettagliPerCorsia = new Set();
+let garaDettagli = null;
 let SUPPRESS_REMOTE = false; // evita rimbalzi durante scrittura locale
+let esclusioneInSalvataggio = false;
 
 /* ============================================================
    UPLOAD PDF
@@ -3462,11 +3478,16 @@ auditLogRef.limitToLast(200).on('value', snap=>{
 /* ============================================================
    SYNC FIREBASE
    ============================================================ */
-async function salvaSessione(){
+async function salvaSessione(modifiche = {}){
+  const {meta, meeting, lastEdit} = {...STATE, ...modifiche};
   SUPPRESS_REMOTE = true;
-  await sessionRef.set({ meta: STATE.meta, meeting: STATE.meeting, lastEdit: STATE.lastEdit, _pin: OPERATOR_PIN });
-  await pushAuditLog(STATE.lastEdit);
-  setTimeout(()=>SUPPRESS_REMOTE=false, 400);
+  try{
+    await sessionRef.set({ meta, meeting, lastEdit, _pin: OPERATOR_PIN });
+    Object.assign(STATE, modifiche);
+  }finally{
+    SUPPRESS_REMOTE = false;
+  }
+  await pushAuditLog(lastEdit);
   render();
 }
 
@@ -3544,6 +3565,7 @@ async function onOrarioEdit(parteIdx, eventoIdx, battIdx, nuovoValoreHM){
   if(!canEdit()) return;
   const parte = STATE.meeting[parteIdx];
   const b = parte.eventi[eventoIdx].batterie[battIdx];
+  if(b.esclusa) return;
   const vecchio = b.orario;
   const d = new Date(b.orario);
   const [HH,MM] = nuovoValoreHM.split(':');
@@ -3565,6 +3587,32 @@ async function onOrarioEdit(parteIdx, eventoIdx, battIdx, nuovoValoreHM){
     timestamp:new Date().toISOString(), operatore:getOperatore()
   };
   await salvaSessione();
+}
+
+async function cambiaEsclusione(parteIdx, eventoIdx, battIdx){
+  if(!canEdit() || esclusioneInSalvataggio) return;
+  const meeting = STATE.meeting.slice();
+  const parte = meeting[parteIdx] = structuredClone(meeting[parteIdx]);
+  const ev = parte.eventi[eventoIdx], b = ev.batterie[battIdx];
+  if(b.esclusa) delete b.esclusa;
+  else b.esclusa = true;
+  const {staccoBatteria, staccoSpecialita, metodoCalcolo} = STATE.meta;
+  const sforato = ricalcolaParte(parte, staccoBatteria, staccoSpecialita, metodoCalcolo);
+  const lastEdit = {
+    tipo:'batteria', dettaglio:`${ev.specialita} — batteria ${b.numero}/${b.totale} ${b.esclusa?'esclusa':'ripristinata'}`,
+    timestamp:new Date().toISOString(), operatore:getOperatore()
+  };
+  esclusioneInSalvataggio = true;
+  document.querySelectorAll('.btn-esclusione').forEach(btn=>btn.disabled=true);
+  try{
+    await salvaSessione({meeting, lastEdit});
+    document.getElementById('bannerSforamento').classList.toggle('show', sforato);
+  }catch(err){
+    alert('Modifica della batteria non salvata: '+err.message);
+  }finally{
+    esclusioneInSalvataggio = false;
+    document.querySelectorAll('.btn-esclusione').forEach(btn=>btn.disabled=false);
+  }
 }
 
 /* ============================================================
@@ -3672,6 +3720,7 @@ function inizioMinuto(orario){
 function currentRaceKey(now){
   const flat = [];
   STATE.meeting.forEach((parte,pIdx)=>parte.eventi.forEach((ev,eIdx)=>ev.batterie.forEach((b,bIdx)=>{
+    if(b.esclusa) return;
     flat.push({pIdx,eIdx,bIdx,orario:new Date(b.orario),minuto:inizioMinuto(b.orario)});
   })));
   flat.sort((a,b)=>a.orario-b.orario);
@@ -3688,7 +3737,7 @@ function refreshRaceStatus(){
   STATE.meeting.forEach((parte,pIdx)=>parte.eventi.forEach((ev,eIdx)=>ev.batterie.forEach((b,bIdx)=>{
     const key = `${pIdx}-${eIdx}-${bIdx}`;
     const row = document.getElementById(`row_${key}`);
-    if(!row) return;
+    if(!row || b.esclusa) return;
     const isPast = inizioMinuto(b.orario) < now;
     row.classList.toggle('past', isPast);
     row.classList.toggle('current', key===currentKey);
@@ -3697,6 +3746,11 @@ function refreshRaceStatus(){
 }
 
 function render(){
+  const gara = JSON.stringify([MULTI_CLIENT, STATE.meta.uploadedAt, STATE.meta.fileName, STATE.meta.corsie]);
+  if(gara !== garaDettagli){
+    dettagliPerCorsia.clear();
+    garaDettagli = gara;
+  }
   // badge file
   const fb = document.getElementById('fileBadge');
   const fbt = document.getElementById('fileBadgeText');
@@ -3736,11 +3790,11 @@ function render(){
   const luogo = STATE.meta.piscina || STATE.meta.luogoPdf;
   if(luogo) html += `<div class="luogo-gara">📍 ${escapeHtml(luogo)} · ${STATE.meta.corsie} corsie</div>`;
   STATE.meeting.forEach((parte,pIdx)=>{
-    const fine = parte.eventi.length ? parte.eventi[parte.eventi.length-1].batterie.slice(-1)[0] : null;
+    const fine = parte.eventi.flatMap(ev=>ev.batterie).reverse().find(b=>!b.esclusa);
     html += `<section class="block">
       <div class="parte-header">
         <div class="titolo">Parte <span class="n">${parte.parte}</span> — ${fmtDataIt(parte.data)}</div>
-        <div class="orari">Inizio ${parte.oraInizioOriginale}${fine?` · ultima batteria ${fmtHM(new Date(fine.orario))}`:''}</div>
+        <div class="orari">Inizio ${parte.oraInizioOriginale} · ${fine?`ultima batteria ${fmtHM(new Date(fine.orario))}`:'nessuna batteria in programma'}</div>
       </div>`;
     parte.eventi.forEach((ev,eIdx)=>{
       const nAtleti = ev.batterie.reduce((s,b)=>s+b.atleti.length,0);
@@ -3751,31 +3805,31 @@ function render(){
           <tbody>`;
       ev.batterie.forEach((b,bIdx)=>{
         const orarioDate = new Date(b.orario);
-        const isPast = inizioMinuto(b.orario) < now;
+        const isPast = !b.esclusa && inizioMinuto(b.orario) < now;
         const key = `${pIdx}-${eIdx}-${bIdx}`;
         const isCurrent = key===currentKey;
         const rowId = `row_${key}`;
         const detailId = `detail_${key}`;
+        const perCorsia = dettagliPerCorsia.has(detailId);
         html += `<tr class="batteria-row ${isPast?'past':''} ${isCurrent?'current':''}" id="${rowId}">
-          <td class="batteria-numero">${b.numero}<span class="tot">/${b.totale}</span></td>
-          <td><input type="time" class="orario-input ${b.manuale?'manual':''}" value="${fmtHM(orarioDate)}"
+          <td class="batteria-numero">${b.numero}<span class="tot">/${b.totale}</span>${b.esclusa?'<span class="stato-esclusa">Esclusa</span>':''}</td>
+          <td>${b.esclusa?'':`<input type="time" class="orario-input ${b.manuale?'manual':''}" value="${fmtHM(orarioDate)}"
               ${!canEdit()?'disabled':''}
-              onchange="onOrarioEdit(${pIdx},${eIdx},${bIdx},this.value)"></td>
+              onchange="onOrarioEdit(${pIdx},${eIdx},${bIdx},this.value)">`}</td>
           <td class="n-atleti">${b.atleti.length} corsie</td>
-          <td><button class="expand-btn" onclick="toggleDetail('${detailId}')">dettaglio</button></td>
+          <td><div class="azioni-batteria"><button class="expand-btn" onclick="toggleDetail('${detailId}')">dettaglio</button>
+            ${canEdit()?`<button type="button" class="btn small btn-esclusione" ${esclusioneInSalvataggio?'disabled':''}
+              onclick="cambiaEsclusione(${pIdx},${eIdx},${bIdx})">${b.esclusa?'Ripristina':'Non elaborare'}</button>`:''}</div></td>
         </tr>
         <tr class="atleti-detail" id="${detailId}" style="display:${detailId===OPEN_DETAIL_ID?'table-row':'none'};"><td colspan="4">
+          <div class="ordine-batteria" role="group" aria-label="Ordina atleti per">
+            <span>Ordina per:</span>
+            <button type="button" class="btn small" data-ordine="tempo" aria-pressed="${!perCorsia}" onclick="ordinaDettaglio(${pIdx},${eIdx},${bIdx},false)">Tempo</button>
+            <button type="button" class="btn small" data-ordine="corsia" aria-pressed="${perCorsia}" onclick="ordinaDettaglio(${pIdx},${eIdx},${bIdx},true)">Corsia</button>
+          </div>
           <table class="atleti-detail-table">
-            <thead><tr><th class="num">#</th><th>Atleta</th><th class="anno">Anno</th><th>Società</th><th class="t">Tempo</th></tr></thead>
-            <tbody>
-              ${b.atleti.map((a,i)=>`<tr>
-                <td class="num">${i+1}</td>
-                <td class="nome">${a.nome}</td>
-                <td class="anno">${a.anno ? escapeHtml(a.anno) : '—'}</td>
-                <td class="societa">${a.societa||''}</td>
-                <td class="t${a.tempoSec===null?' no-time':''}">${a.tempoSec===null?'senza tempo':a.tempo}</td>
-              </tr>`).join('')}
-            </tbody>
+            <thead><tr><th class="num" title="Posizione per tempo di presentazione">#</th><th>Atleta</th><th class="anno">Anno</th><th>Società</th><th class="t">Tempo</th><th class="corsia">Corsia</th></tr></thead>
+            <tbody>${righeDettaglioAtleti(b.atleti, STATE.meta.corsie, perCorsia)}</tbody>
           </table>
         </td></tr>`;
       });
@@ -3786,6 +3840,34 @@ function render(){
   content.innerHTML = html;
   if(OPEN_DETAIL_ID && !document.getElementById(OPEN_DETAIL_ID)) OPEN_DETAIL_ID = null;
   renderMonitor();
+}
+
+function righeDettaglioAtleti(atleti, corsie, perCorsia){
+  const centro = Math.ceil(corsie / 2) - (corsie === 10 ? 1 : 0);
+  const righe = atleti.slice()
+    .sort((a,b)=>(a.tempoSec ?? Infinity) - (b.tempoSec ?? Infinity))
+    .map((a,i)=>({ a, posizione:i+1, corsia:centro + (i%2 ? (i+1)/2 : -i/2) }));
+  if(perCorsia) righe.sort((a,b)=>a.corsia-b.corsia);
+  return righe.map(({a,posizione,corsia})=>`<tr>
+    <td class="num">${posizione}</td>
+    <td class="nome">${escapeHtml(a.nome)}</td>
+    <td class="anno">${a.anno ? escapeHtml(a.anno) : '—'}</td>
+    <td class="societa">${escapeHtml(a.societa||'')}</td>
+    <td class="t${a.tempoSec==null?' no-time':''}">${a.tempoSec==null?'S.T.':escapeHtml(a.tempo)}</td>
+    <td class="corsia">${corsia}</td>
+  </tr>`).join('');
+}
+
+function ordinaDettaglio(pIdx,eIdx,bIdx,perCorsia){
+  const id = `detail_${pIdx}-${eIdx}-${bIdx}`;
+  if(perCorsia) dettagliPerCorsia.add(id);
+  else dettagliPerCorsia.delete(id);
+  const el = document.getElementById(id);
+  el.querySelectorAll('[data-ordine]').forEach(btn=>{
+    btn.setAttribute('aria-pressed', btn.dataset.ordine === (perCorsia ? 'corsia' : 'tempo'));
+  });
+  const b = STATE.meeting[pIdx].eventi[eIdx].batterie[bIdx];
+  el.querySelector('.atleti-detail-table tbody').innerHTML = righeDettaglioAtleti(b.atleti, STATE.meta.corsie, perCorsia);
 }
 
 function toggleDetail(id){
@@ -3833,12 +3915,12 @@ function renderMonitor(){
     const gare = [];
     STATE.meeting.forEach((parte,pIdx)=>parte.eventi.forEach((ev,eIdx)=>ev.batterie.forEach((b,bIdx)=>{
       const found = b.atleti.find(a=>a.nome.toUpperCase()===nome.toUpperCase());
-      if(found) gare.push({specialita:ev.specialita, numero:b.numero, totale:b.totale, orario:new Date(b.orario), parte:parte.parte, data:parte.data, pIdx, eIdx, bIdx});
+      if(found) gare.push({specialita:ev.specialita, numero:b.numero, totale:b.totale, orario:new Date(b.orario), esclusa:b.esclusa, parte:parte.parte, data:parte.data, pIdx, eIdx, bIdx});
     })));
     gare.sort((a,b)=>a.orario-b.orario);
     if(!gare.length) return `<div class="monitor-atleta"><h3>${escapeHtml(nome)}</h3><div class="monitor-empty">Nessuna gara trovata nel documento caricato.</div></div>`;
     return `<div class="monitor-atleta"><h3>${escapeHtml(nome)}</h3><table class="mini">
-      ${gare.map(g=>`<tr class="monitor-race-row" data-detail-id="detail_${g.pIdx}-${g.eIdx}-${g.bIdx}" title="Clicca per vedere il dettaglio della batteria"><td>${g.specialita}</td><td>${g.numero}/${g.totale}</td><td class="t">${fmtHM(g.orario)}</td><td style="color:var(--text-faint)">${fmtDataIt(g.data)}</td></tr>`).join('')}
+      ${gare.map(g=>`<tr class="monitor-race-row" data-detail-id="detail_${g.pIdx}-${g.eIdx}-${g.bIdx}" title="Clicca per vedere il dettaglio della batteria"><td>${g.specialita}</td><td>${g.numero}/${g.totale}</td><td class="t">${g.esclusa?'Esclusa':fmtHM(g.orario)}</td><td style="color:var(--text-faint)">${fmtDataIt(g.data)}</td></tr>`).join('')}
     </table></div>`;
   }).join('');
 
