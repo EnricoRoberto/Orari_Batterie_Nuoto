@@ -549,7 +549,16 @@ table.atleti-detail-table td.t{font-family:var(--mono); font-weight:700; color:v
 table.atleti-detail-table td.t.no-time{color:var(--text-faint); font-weight:500; font-style:italic; font-family:var(--sans);}
 @media (max-width:600px){
   .evento{padding-left:8px; padding-right:8px;}
-  .azioni-batteria{flex-direction:column; align-items:flex-start;}
+  .azioni-batteria{flex-direction:column; align-items:stretch; gap:4px;}
+  .azioni-batteria .expand-btn{
+    box-sizing:border-box; width:100%; min-height:44px; padding:8px 4px;
+    border:1px solid var(--line); border-radius:6px; text-decoration:none;
+    font-weight:600;
+  }
+  .azioni-batteria .btn-esclusione{
+    box-sizing:border-box; width:100%; min-height:32px; justify-content:center;
+    padding:5px 4px; font-size:11px; white-space:nowrap;
+  }
   table.batterie th, table.batterie td{padding-left:4px; padding-right:4px;}
   .orario-input{width:90px; min-width:90px; padding-left:2px; padding-right:2px;}
   tr.atleti-detail > td{padding-left:0; padding-right:0;}
@@ -567,6 +576,17 @@ table.atleti-detail-table td.t.no-time{color:var(--text-faint); font-weight:500;
   padding:10px 12px; border-radius:8px; font-family:var(--sans); font-size:14px;
 }
 .monitor-search input:focus{outline:none; border-color:var(--water-bright);}
+.monitor-suggest{
+  margin-top:4px;
+  background:var(--navy-deep); border:1px solid var(--water-bright); border-radius:8px;
+  max-height:260px; overflow-y:auto; box-shadow:0 6px 18px rgba(0,0,0,.25);
+}
+.monitor-suggest button{
+  display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line);
+  color:var(--text); font-family:var(--sans); font-size:15px; padding:12px; min-height:44px; cursor:pointer;
+}
+.monitor-suggest button:last-child{border-bottom:0;}
+.monitor-suggest button:hover, .monitor-suggest button:focus{background:var(--line); outline:none;}
 .chips{display:flex; flex-wrap:wrap; gap:8px; padding:14px 20px 4px;}
 .chip{
   display:flex; align-items:center; gap:8px;
@@ -791,7 +811,7 @@ footer.hint{
         <img src="brand-enrico.webp" alt="Sviluppato da Enrico R." width="80" height="96">
         <div>
           <b>Orari·Batterie</b>
-          <span>Versione 1.1.6 — 14/12/2026</span>
+          <span>Versione 1.1.8 — 14/12/2026</span>
         </div>
       </div>
     </div>
@@ -954,8 +974,9 @@ footer.hint{
     </div>
     <div id="monitorCollapsible">
       <div class="monitor-search" style="padding:16px 20px 0;">
-        <input type="text" id="monitorInput" list="atletiDatalist" placeholder="Scrivi nome o cognome…" autocomplete="off">
+        <input type="text" id="monitorInput" placeholder="Scrivi nome o cognome…" autocomplete="off">
         <datalist id="atletiDatalist"></datalist>
+        <div class="monitor-suggest" id="monitorSuggest" hidden></div>
       </div>
       <div style="padding:10px 20px 0;">
         <button class="btn small primary" id="btnAddMonitor">+ Aggiungi</button>
@@ -979,7 +1000,7 @@ footer.hint{
     <img src="brand-enrico.webp" alt="Sviluppato da Enrico R." width="80" height="96">
     <div>
       <b>Orari·Batterie</b>
-      <span>Versione 1.1.6 — 14/12/2026</span>
+      <span>Versione 1.1.8 — 14/12/2026</span>
     </div>
   </div>
 </footer>
@@ -3692,7 +3713,45 @@ document.getElementById('monitorInput').addEventListener('keydown', async (e)=>{
     if(!nome) return;
     await aggiungiMonitorato(nome);
     e.target.value='';
+    nascondiSuggerimenti();
+  } else if(e.key==='Escape'){
+    nascondiSuggerimenti();
   }
+});
+
+// Suggerimenti fatti a mano: il <datalist> non funziona su molti smartphone
+function nascondiSuggerimenti(){
+  const box = document.getElementById('monitorSuggest');
+  box.hidden = true;
+  box.innerHTML = '';
+}
+function mostraSuggerimenti(){
+  const input = document.getElementById('monitorInput');
+  const box = document.getElementById('monitorSuggest');
+  const q = input.value.trim().toUpperCase();
+  if(q.length < 2){ nascondiSuggerimenti(); return; }
+  const parole = q.split(/\s+/);
+  const gia = new Set(STATE.monitorati.map(n=>n.toUpperCase()));
+  const trovati = tuttiINomiAtleti()
+    .filter(n=>{ const u=n.toUpperCase(); return !gia.has(u) && parole.every(p=>u.includes(p)); })
+    .slice(0, 12);
+  if(!trovati.length){ nascondiSuggerimenti(); return; }
+  box.innerHTML = trovati.map(n=>`<button type="button" data-nome="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('');
+  box.hidden = false;
+}
+document.getElementById('monitorInput').addEventListener('input', mostraSuggerimenti);
+document.getElementById('monitorSuggest').addEventListener('mousedown', e=>e.preventDefault());
+document.getElementById('monitorSuggest').addEventListener('click', async e=>{
+  const btn = e.target.closest('button[data-nome]');
+  if(!btn) return;
+  const input = document.getElementById('monitorInput');
+  nascondiSuggerimenti();
+  input.value = '';
+  input.blur();
+  await aggiungiMonitorato(btn.dataset.nome);
+});
+document.addEventListener('click', e=>{
+  if(!e.target.closest('.monitor-search')) nascondiSuggerimenti();
 });
 
 /* ============================================================
