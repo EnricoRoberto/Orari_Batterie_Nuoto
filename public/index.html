@@ -142,6 +142,9 @@ html.access-locked,html.access-locked body{overflow:hidden!important;}
 .access-gate-admin{display:inline-block; margin-top:16px; color:var(--water-bright); font-size:13px;}
 .access-manager-status{display:flex; align-items:center; gap:10px; padding:10px 14px; border:1px solid var(--line); border-radius:8px; margin-bottom:14px;}
 .access-code-card{border:1px solid var(--line); border-left:4px solid var(--water); border-radius:8px; padding:12px; margin:10px 0;}
+.access-code-summary{cursor:pointer; overflow-wrap:anywhere;}
+.access-code-available{color:#146c36; background:#e4f5e9; border-radius:4px; padding:1px 5px;}
+.access-code-card[open] .access-code-summary{margin-bottom:10px;}
 .access-code-head{display:flex; justify-content:space-between; align-items:flex-start; gap:8px;}
 .access-code-token{font:700 14px var(--mono); letter-spacing:.04em; overflow-wrap:anywhere;}
 .access-code-fields{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;}
@@ -876,6 +879,7 @@ footer.hint{
         <button class="btn small danger wide" id="accessClearLog" type="button">Svuota ora il registro attività</button>
         <p class="wide fed-item-meta" id="accessLastClearedText"></p>
       </div>
+      <p id="accessCodeCount"></p>
       <div id="accessCodeList"></div>
     </div>
   </div>
@@ -1763,6 +1767,8 @@ async function renderGestioneAccessi(){
     const codes = codesSnap.val() || {};
     const list = document.getElementById('accessCodeList');
     const ordered = Object.entries(codes).sort((a,b)=>Number(b[1].createdAt||0)-Number(a[1].createdAt||0));
+    const openCodes = new Set(Array.from(list.querySelectorAll('details[open]'), card=>card.dataset.accessCode));
+    document.getElementById('accessCodeCount').textContent = `Codici in elenco: ${ordered.length}. Tocca un codice per vedere i dettagli.`;
     if(!ordered.length){ list.innerHTML = '<div class="monitor-empty">Non ci sono ancora codici. Generane uno prima di attivare l’accesso riservato.</div>'; return; }
     list.innerHTML = ordered.map(([code,record])=>{
       const state = descriviStatoCodice(code,record);
@@ -1775,8 +1781,10 @@ async function renderGestioneAccessi(){
       const history = [...events,...attempts];
       if(claim.uid) history.push({type:'activated',at:claim.activatedAt});
       history.sort((a,b)=>Number(b.at||0)-Number(a.at||0));
-      return `<article class="access-code-card" data-access-code="${escapeHtml(code)}">
-        <div class="access-code-head"><div><b>${escapeHtml(record.label || 'Tifoso')}</b> · <strong>${state}</strong><div class="access-code-token">${escapeHtml(formatoCodiceAccesso(code))}</div><div class="fed-item-meta">${escapeHtml(expiryText)}</div></div>
+      const revoked = pub.status === 'revoked';
+      return `<details class="access-code-card" data-access-code="${escapeHtml(code)}"${openCodes.has(code) ? ' open' : ''}>
+        <summary class="access-code-summary"><b>${escapeHtml(record.label || 'Tifoso')}</b> · <strong${state === 'DISPONIBILE' ? ' class="access-code-available"' : ''}>${state}</strong>${record.contactName ? ` · ${escapeHtml(record.contactName)}` : ''} · <span class="fed-item-meta">${escapeHtml(expiryText)}</span></summary>
+        <div class="access-code-head"><div class="access-code-token">${escapeHtml(formatoCodiceAccesso(code))}</div>
           <button type="button" class="btn small ghost" data-access-action="copy">Copia</button></div>
         <div class="access-code-fields">
           <label>Nome o soprannome<input data-access-field="contactName" value="${escapeHtml(record.contactName || '')}" maxlength="80"></label>
@@ -1791,10 +1799,10 @@ async function renderGestioneAccessi(){
           <button type="button" class="btn small ghost" data-access-action="share">Condividi</button>
           <button type="button" class="btn small ghost" data-access-action="renew">Rinnova</button>
           <button type="button" class="btn small ghost" data-access-action="replace">Sostituisci</button>
-          <button type="button" class="btn small danger" data-access-action="revoke">Revoca</button>
+          ${revoked ? '<button type="button" class="btn small danger" data-access-action="delete">Elimina definitivamente</button>' : '<button type="button" class="btn small danger" data-access-action="revoke">Revoca</button>'}
         </div>
         <div class="access-code-events">${history.length ? history.map(e=>`<div class="access-event">${escapeHtml(descriviEventoAccesso(e))}</div>`).join('') : '<div class="access-event">Nessuna altra attività registrata.</div>'}</div>
-      </article>`;
+      </details>`;
     }).join('');
     list.querySelectorAll('[data-access-field="channel"]').forEach(select=>select.value='WhatsApp');
   }catch(err){
@@ -1833,6 +1841,7 @@ document.getElementById('accessGenerateButton').addEventListener('click', async 
     else {durationDays=Number(document.getElementById('accessDurationDays').value); if(!Number.isInteger(durationDays)||durationDays<1||durationDays>3650) throw new Error('La validità deve essere tra 1 e 3650 giorni.');}
   }catch(err){mostraStatoGestioneAccessi(err.message,true);return;}
   const button=document.getElementById('accessGenerateButton'); button.disabled=true;
+  mostraStatoGestioneAccessi('Generazione in corso…');
   try{
     const counter=accessControlRef.child('nextNumber');
     const result=await counter.transaction(value=>(Number(value)||1)+count);
@@ -1861,13 +1870,28 @@ document.getElementById('accessCodeList').addEventListener('click',async e=>{
   if(!button||!UNLOCKED) return;
   const card=button.closest('.access-code-card');
   const code=card.dataset.accessCode;
-  const recordSnap=await accessCodesRef.child(code).once('value');
-  const record=recordSnap.val();
-  if(!record) return;
+  const codeRef=accessCodesRef.child(code);
   const action=button.dataset.accessAction;
   const fields={};
   card.querySelectorAll('[data-access-field]').forEach(el=>fields[el.dataset.accessField]=el.value.trim());
   try{
+    if(action==='delete'){
+      if(!confirm('Eliminare definitivamente questo codice revocato? Verranno eliminati anche il contatto e tutto il relativo registro.')) return;
+      let revoked;
+      const result=await codeRef.transaction(value=>{
+        revoked=value?.public?.status==='revoked';
+        return value===null || revoked ? null : undefined;
+      }, undefined, false);
+      if(!result.committed || !revoked){
+        mostraStatoGestioneAccessi('Il codice è cambiato e non è stato eliminato.',true);
+      }else{
+        mostraStatoGestioneAccessi('Codice revocato eliminato definitivamente.');
+      }
+      await renderGestioneAccessi();
+      return;
+    }
+    const record=(await codeRef.once('value')).val();
+    if(!record){mostraStatoGestioneAccessi('Il codice non esiste più.',true);await renderGestioneAccessi();return;}
     if(action==='save'){
       await accessCodesRef.child(code).update({contactName:fields.contactName||'',phone:fields.phone||''});
       await scriviEventoCodice(code,'contact_updated',{recipient:fields.contactName||''});
