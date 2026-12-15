@@ -119,6 +119,44 @@ html,body{overflow-x:clip;}
 .modal-body h3{font-size:13.5px; margin:16px 0 4px; color:var(--water-bright);}
 .modal-body h3:first-child{margin-top:0;}
 .modal-body p{margin:0 0 4px; line-height:1.5; color:var(--text-dim);}
+.access-gate{
+  position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center;
+  padding:20px; background:#EEF3F7; overflow-y:auto;
+}
+.access-gate[hidden],.access-manager-form [hidden]{display:none!important;}
+html.access-locked,html.access-locked body{overflow:hidden!important;}
+.access-gate-card{
+  width:min(100%,420px); padding:28px 24px; text-align:center; background:#fff;
+  border:2px solid var(--water); border-radius:16px; box-shadow:0 14px 40px rgba(10,25,35,.18);
+}
+.access-gate-logo{display:block; width:min(100%,280px); height:auto; margin:0 auto 20px;}
+.access-gate h2{margin:0 0 8px; color:var(--water-bright); font-size:21px;}
+.access-gate p{margin:0 0 14px; color:var(--text-dim); line-height:1.5;}
+.access-gate input{
+  width:100%; min-height:48px; padding:10px 12px; border:1px solid var(--line); border-radius:8px;
+  font:700 16px var(--mono); letter-spacing:.04em; text-align:center; text-transform:uppercase;
+}
+.access-gate .btn{width:100%; min-height:46px; margin-top:10px;}
+.access-gate-status{min-height:22px; margin:10px 0 0!important; font-size:13px;}
+.access-gate-status.error{color:var(--danger);}
+.access-gate-admin{display:inline-block; margin-top:16px; color:var(--water-bright); font-size:13px;}
+.access-manager-status{display:flex; align-items:center; gap:10px; padding:10px 14px; border:1px solid var(--line); border-radius:8px; margin-bottom:14px;}
+.access-code-card{border:1px solid var(--line); border-left:4px solid var(--water); border-radius:8px; padding:12px; margin:10px 0;}
+.access-code-head{display:flex; justify-content:space-between; align-items:flex-start; gap:8px;}
+.access-code-token{font:700 14px var(--mono); letter-spacing:.04em; overflow-wrap:anywhere;}
+.access-code-fields{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;}
+.access-code-fields label,.access-manager-form label{display:flex; flex-direction:column; gap:4px; color:var(--text-dim); font-size:12px; font-weight:700;}
+.access-code-fields input,.access-manager-form input,.access-manager-form select,.access-share-form input,.access-share-form select{
+  min-width:0; width:100%; min-height:38px; padding:7px 9px; border:1px solid var(--line); border-radius:7px;
+  background:#fff; color:var(--text); font:14px var(--sans);
+}
+.access-manager-form{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0;}
+.access-manager-form .wide{grid-column:1/-1;}
+.access-code-actions{display:flex; flex-wrap:wrap; gap:7px; margin-top:10px;}
+.access-code-events{margin-top:9px; padding-top:8px; border-top:1px solid var(--line); font-size:12px; color:var(--text-dim);}
+.access-event{padding:4px 0;}
+.access-share-form{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;}
+@media(max-width:520px){.access-manager-form,.access-share-form{grid-template-columns:1fr;}}
 
 .fed-controls{display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 20px 0;}
 .fed-controls select{
@@ -682,6 +720,20 @@ footer.hint{
 </head>
 <body>
 <div class="bg-logo" aria-hidden="true"><img src="bg-logo.png" alt=""></div>
+<div class="access-gate" id="accessGate" hidden>
+  <div class="access-gate-card" role="dialog" aria-modal="true" aria-labelledby="accessGateTitle">
+    <img class="access-gate-logo" src="header-logo.png" alt="Nuoto San Vito">
+    <h2 id="accessGateTitle">Accesso riservato</h2>
+    <p id="accessGateMessage">Inserisci il codice ricevuto per consultare Orari·Batterie.</p>
+    <form id="accessCodeForm">
+      <input id="accessCodeInput" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="32" aria-label="Codice di accesso" placeholder="CODICE DI ACCESSO">
+      <button class="btn primary" id="accessCodeSubmit" type="submit">Entra</button>
+    </form>
+    <p class="access-gate-status" id="accessGateStatus" role="status" aria-live="polite"></p>
+    <p>Non hai un codice? Chiedilo all'organizzazione.</p>
+    <button class="access-gate-admin" id="accessGateAdmin" type="button">Accesso amministratore</button>
+  </div>
+</div>
 
 <header class="app">
   <p class="header-region"><span>Prove regionali Friuli Venezia Giulia</span><img src="fvg-logo.png" alt="Friuli Venezia Giulia"></p>
@@ -708,6 +760,7 @@ footer.hint{
     <button class="btn ghost" id="btnHelp">❓ Guida</button>
     <button class="btn ghost" id="btnLock">👤 Modalità Utente</button>
     <button class="btn ghost" id="btnLog" style="display:none;">📋 Log modifiche</button>
+    <button class="btn ghost" id="btnAccessManager" style="display:none;">🔑 Gestione accessi</button>
         </div>
 
   <div class="settings-panel" id="settingsPanel" role="region" aria-labelledby="settingsTitle">
@@ -777,6 +830,57 @@ footer.hint{
 <div class="banner info" id="bannerLastEdit"></div>
 <div class="maintenance-toast" id="maintenanceToast"><div class="inner">🚧 Manutenzione centralizzata effettuata</div></div>
 
+<div class="modal-overlay" id="accessManagerModal">
+  <div class="modal-panel wide" role="dialog" aria-modal="true" aria-labelledby="accessManagerTitle">
+    <div class="modal-head">
+      <h2 id="accessManagerTitle">🔑 Gestione accessi tifosi</h2>
+      <button class="modal-close" id="accessManagerClose" aria-label="Chiudi">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="access-manager-status">
+        <label style="display:flex;align-items:center;gap:8px;font-weight:700;">
+          <input type="checkbox" id="accessControlEnabled" style="width:20px;height:20px;">
+          Richiedi un codice per accedere
+        </label>
+      </div>
+      <p>Attiva il blocco solo dopo aver creato e distribuito i codici. Chi non ha un codice valido non potrà vedere i dati della pagina.</p>
+      <div class="access-manager-form">
+        <label>Quanti codici generare
+          <input id="accessGenerateCount" type="number" min="1" max="100" value="1">
+        </label>
+        <label>Scadenza
+          <select id="accessExpiryMode">
+            <option value="annual">Data fissa annuale</option>
+            <option value="duration">Giorni dall'attivazione</option>
+          </select>
+        </label>
+        <label id="accessAnnualField">Giorno/mese (GG/MM)
+          <input id="accessAnnualDate" type="text" inputmode="numeric" placeholder="31/08" maxlength="5">
+        </label>
+        <label id="accessDurationField" hidden>Validità (giorni)
+          <input id="accessDurationDays" type="number" min="1" max="3650" value="365">
+        </label>
+        <button class="btn small primary wide" id="accessGenerateButton" type="button">+ Genera codici</button>
+        <label class="wide">Pulizia automatica del registro (data di fine stagione)
+          <input id="accessCleanupDate" type="date">
+        </label>
+        <button class="btn small ghost wide" id="accessCleanupSave" type="button">Salva data di pulizia</button>
+        <p class="wide" id="accessManagerStatusText" role="status"></p>
+        <label class="wide">Canone (predisposizione futura, non attiva)
+          <input type="text" value="Non attivo" disabled>
+        </label>
+        <label class="wide">Scadenza per evento (da definire, non attiva)
+          <input type="text" value="Non attiva" disabled>
+        </label>
+        <p class="wide">Il registro conserva l'attività fino alla data di pulizia impostata. La pulizia programmata richiede la funzione Firebase indicata in DEPLOY.md; finché non viene attivata, usa “Svuota ora”.</p>
+        <button class="btn small danger wide" id="accessClearLog" type="button">Svuota ora il registro attività</button>
+        <p class="wide fed-item-meta" id="accessLastClearedText"></p>
+      </div>
+      <div id="accessCodeList"></div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="helpModal">
   <div class="modal-panel">
     <div class="modal-head">
@@ -793,6 +897,11 @@ footer.hint{
 
       <h3>Modificare orari e impostazioni</h3>
       <p>Serve passare in <b>🛡️ Amministratore</b> inserendo la frase segreta (solo chi la conosce). Da lì puoi cambiare corsie/stacco tempi e correggere manualmente l'orario di una batteria: tutte quelle successive nella stessa parte si ricalcolano, anche se erano state modificate manualmente.</p>
+
+      <h3>Accesso con codice per i tifosi</h3>
+      <p>Quando l'Amministratore attiva <b>Richiedi un codice per accedere</b> in <b>🔑 Gestione accessi</b>, il sito mostra una schermata con il logo Nuoto San Vito. Il codice ricevuto via WhatsApp, Telegram o altro vale per un solo browser e non richiede account personali. Se si cancellano i dati del browser o si cambia browser/telefono, chiedi all'Amministratore un nuovo codice.</p>
+      <p>L'Amministratore genera i codici, può indicare un nome/soprannome e facoltativamente un telefono, condividerli, rinnovarli, sostituirli o revocarli. La scadenza è una data fissa annuale oppure un numero di giorni dall'attivazione. Il campo canone e la scadenza per evento non sono attivi.</p>
+      <p>Il registro è visibile solo all'Amministratore. Il destinatario e il canale di condivisione sono inseriti manualmente: il sito registra l'avvio della condivisione, ma non può verificare consegna o lettura. L'accesso con codice resta disattivato finché l'Amministratore non lo abilita.</p>
 
       <h3>Come si calcolano gli orari</h3>
       <p>Se una batteria non si disputa, chi può modificare gli orari può toccare il pulsante con il <b>cronometro ⏱</b> accanto a <b>dettaglio</b>. La batteria resta in elenco come <b>Esclusa</b>, con l'orario vuoto e la riga scura e barrata, e il cronometro appare barrato in rosso. Il calcolo passa direttamente da una batteria attiva alla successiva, rispettando gli orari manuali. Tocca di nuovo il cronometro barrato per reinserirla: se nel frattempo non hai cambiato il programma, ritrovi gli stessi orari. Se cambi il numero di corsie, vengono create nuove batterie, tutte attive.</p>
@@ -826,7 +935,7 @@ footer.hint{
         <img src="brand-enrico.webp" alt="Sviluppato da Enrico R." width="80" height="96">
         <div>
           <b>Orari·Batterie</b>
-          <span>Versione 1.1.10 — 14/12/2026</span>
+          <span>Versione 1.2.0 — 15/12/2026</span>
         </div>
       </div>
     </div>
@@ -1015,7 +1124,7 @@ footer.hint{
     <img src="brand-enrico.webp" alt="Sviluppato da Enrico R." width="80" height="96">
     <div>
       <b>Orari·Batterie</b>
-      <span>Versione 1.1.10 — 14/12/2026</span>
+      <span>Versione 1.2.0 — 15/12/2026</span>
     </div>
   </div>
 </footer>
@@ -1173,6 +1282,7 @@ function attachSessionListener(){
   });
 }
 
+function attachSettingsListener(){
 settingsGlobalRef.on('value', snap=>{
   const v = snap.val();
   const wasMulti = MULTI_CLIENT;
@@ -1186,6 +1296,7 @@ settingsGlobalRef.on('value', snap=>{
   }
   updateLockUI();
 });
+}
 
 function canEdit(){ return UNLOCKED || MULTI_CLIENT; }
 
@@ -1204,32 +1315,297 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs
    ============================================================ */
 let UNLOCKED = false;
 let ADMIN_UID = null;
+let ACCESS_ALLOWED = false;
+let ACCESS_USER = null;
+let ACCESS_CODE = null;
+let accessCodeWatchRef = null;
+let accessProfileWatchRef = null;
+let accessExpiryTimer = null;
+let accessEnabledRef = null;
 localStorage.removeItem('op_unlocked');
 
 function impostaAdmin(attivo, uid){
   ADMIN_UID = attivo ? uid : null;
-  if(UNLOCKED === attivo) return;
+  const changed = UNLOCKED !== attivo;
   UNLOCKED = attivo;
-  updateLockUI();
+  if(changed) updateLockUI();
+  if(attivo) consentiAccessoPagina();
+  else if(auth.currentUser) verificaAccesso(auth.currentUser);
 }
 
-// Al caricamento: se questo browser era gia' Amministratore, riconferma
-// la frase salvata (fallisce se nel frattempo e' stata cambiata).
-function verificaAdmin(user, tentativo){
-  if(!user){ impostaAdmin(false); return; }
-  const ref = db.ref('admins/' + user.uid);
-  ref.once('value').then(snap => {
-    const frase = snap.val();
-    if(typeof frase !== 'string') return;
-    return ref.set(frase).then(
-      () => impostaAdmin(true, user.uid),
-      () => ref.remove().catch(()=>{})
-    );
-  }).catch(() => {
-    if(!tentativo) setTimeout(() => verificaAdmin(auth.currentUser, 1), 1500);
-  });
+function mostraAccessoNegato(messaggio, errore){
+  ACCESS_ALLOWED = false;
+  if(typeof stopRealtimeListeners === 'function') stopRealtimeListeners();
+  if(accessCodeWatchRef) accessCodeWatchRef.off('value');
+  if(accessProfileWatchRef) accessProfileWatchRef.off('value');
+  clearInterval(accessExpiryTimer);
+  document.getElementById('accessGate').hidden = false;
+  document.documentElement.classList.add('access-locked');
+  document.getElementById('accessGateMessage').textContent = messaggio;
+  const status = document.getElementById('accessGateStatus');
+  status.textContent = errore || '';
+  status.classList.toggle('error', !!errore);
+  if(typeof STATE !== 'undefined'){
+    STATE.meeting = [];
+    STATE.monitorati = [];
+    STATE.lastEdit = null;
+    render();
+  }
 }
-auth.onAuthStateChanged(user => verificaAdmin(user));
+
+function consentiAccessoPagina(){
+  ACCESS_ALLOWED = true;
+  document.getElementById('accessGate').hidden = true;
+  document.documentElement.classList.remove('access-locked');
+  document.getElementById('accessGateStatus').textContent = '';
+  if(typeof startRealtimeListeners === 'function') startRealtimeListeners();
+}
+
+function oraServerApp(){
+  return Date.now() + (window.__accessServerOffset || 0);
+}
+
+async function verificaAccesso(user){
+  if(!user) return;
+  ACCESS_USER = user;
+  try{
+    const enabledSnap = await db.ref('accessControl/enabled').once('value');
+    if(enabledSnap.val() !== true){
+      ACCESS_CODE = null;
+      consentiAccessoPagina();
+      return;
+    }
+    const offsetSnap = await db.ref('.info/serverTimeOffset').once('value');
+    window.__accessServerOffset = Number(offsetSnap.val()) || 0;
+    const profileSnap = await db.ref('accessUsers/' + user.uid).once('value');
+    const profile = profileSnap.val();
+    const url = new URL(window.location.href);
+    const linkCode = url.searchParams.get('codice');
+    let profiloValido = false;
+    if(profile && typeof profile.code === 'string' && Number(profile.expiresAt||0) > oraServerApp()){
+      const currentPublic=(await db.ref('accessCodes/' + profile.code + '/public').once('value')).val();
+      profiloValido=!!currentPublic && currentPublic.status==='available';
+    }
+    if(linkCode && profiloValido){
+      url.searchParams.delete('codice');
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+    if(linkCode && !profiloValido){
+      url.searchParams.delete('codice');
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+      await riscattaCodice(linkCode);
+      return;
+    }
+    if(!profile || typeof profile.code !== 'string'){
+      mostraAccessoNegato('Inserisci il codice ricevuto per consultare Orari·Batterie.');
+      return;
+    }
+    const publicSnap = await db.ref('accessCodes/' + profile.code + '/public').once('value');
+    const info = publicSnap.val();
+    if(!info || info.status !== 'available'){
+      mostraAccessoNegato('Questo accesso è stato revocato o sostituito.');
+      return;
+    }
+    const expiresAt = Number(profile.expiresAt || 0);
+    if(expiresAt && expiresAt <= oraServerApp()){
+      mostraAccessoNegato('Il tuo accesso è scaduto. Chiedi un nuovo codice all’organizzazione.');
+      return;
+    }
+    ACCESS_CODE = profile.code;
+    consentiAccessoPagina();
+    osservaStatoAccesso(profile.code, expiresAt);
+  }catch(err){
+    console.error('Verifica accesso fallita:', err);
+    mostraAccessoNegato('Non è stato possibile verificare l’accesso. Controlla la connessione e riprova.', 'Verifica non riuscita.');
+  }
+}
+
+function osservaStatoAccesso(code, expiresAt){
+  if(accessCodeWatchRef) accessCodeWatchRef.off('value');
+  if(accessProfileWatchRef) accessProfileWatchRef.off('value');
+  clearInterval(accessExpiryTimer);
+  accessCodeWatchRef = db.ref('accessCodes/' + code + '/public');
+  accessCodeWatchRef.on('value', snap=>{
+    const info = snap.val();
+    if(info && info.status !== 'available'){
+      mostraAccessoNegato('Questo accesso è stato revocato o sostituito.');
+    } else if(expiresAt && expiresAt <= oraServerApp()){
+      mostraAccessoNegato('Il tuo accesso è scaduto. Chiedi un nuovo codice all’organizzazione.');
+    }
+  });
+  accessProfileWatchRef = db.ref('accessUsers/' + ACCESS_USER.uid);
+  accessProfileWatchRef.on('value', snap=>{
+    const profile=snap.val();
+    if(!profile || profile.code!==code){
+      mostraAccessoNegato('L’accesso non è più attivo. Inserisci un nuovo codice.');
+    }else if(Number(profile.expiresAt||0)!==expiresAt){
+      verificaAccesso(ACCESS_USER);
+    }
+  });
+  accessExpiryTimer = setInterval(()=>{
+    if(expiresAt && expiresAt <= oraServerApp()) mostraAccessoNegato('Il tuo accesso è scaduto. Chiedi un nuovo codice all’organizzazione.');
+  }, 30000);
+}
+
+async function registraTentativoSecondoDispositivo(code, uid){
+  try{
+    await db.ref('accessCodes/' + code + '/attempts/' + uid).set({
+      type:'second_device_attempt', at:firebase.database.ServerValue.TIMESTAMP
+    });
+  }catch(err){ console.warn('Tentativo di accesso non registrato:', err); }
+}
+
+function accessoNegatoDaRegole(err){
+  const detail = err ? `${err.code || ''} ${err.message || ''}` : '';
+  return /permission[_ -]?denied/i.test(detail);
+}
+
+function normalizzaCodiceAccesso(value){
+  return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
+}
+
+async function riscattaCodice(rawCode){
+  const user = auth.currentUser;
+  const code = normalizzaCodiceAccesso(rawCode);
+  if(!user){ mostraAccessoNegato('Connessione al servizio di accesso in corso. Riprova tra poco.'); return; }
+  if(code.length !== 20 || !/^[A-Z2-9]{20}$/.test(code)){
+    document.getElementById('accessGateStatus').textContent = 'Codice non valido.';
+    document.getElementById('accessGateStatus').classList.add('error');
+    return;
+  }
+  const status = document.getElementById('accessGateStatus');
+  const submit = document.getElementById('accessCodeSubmit');
+  status.textContent = 'Verifica del codice…';
+  status.classList.remove('error');
+  submit.disabled = true;
+  try{
+    const publicSnap = await db.ref('accessCodes/' + code + '/public').once('value');
+    const info = publicSnap.val();
+    if(!info){
+      status.textContent = 'Codice non valido.';
+      status.classList.add('error');
+      return;
+    }
+    if(info.status === 'revoked' || info.status === 'replaced'){
+      mostraAccessoNegato('Questo codice è stato revocato o sostituito.');
+      return;
+    }
+    if(info.expiresAt && Number(info.expiresAt) <= oraServerApp()){
+      mostraAccessoNegato('Questo codice è scaduto. Chiedi un nuovo codice all’organizzazione.');
+      return;
+    }
+    const ownProfile=(await db.ref('accessUsers/' + user.uid).once('value')).val();
+    if(ownProfile && ownProfile.code!==code && Number(ownProfile.expiresAt||0)>oraServerApp()){
+      const oldPublic=(await db.ref('accessCodes/' + ownProfile.code + '/public').once('value')).val();
+      if(oldPublic && oldPublic.status==='available'){
+        status.textContent='Questo browser ha già un accesso attivo.';
+        status.classList.add('error');
+        return;
+      }
+    }
+    if(ownProfile && ownProfile.code===code && Number(ownProfile.expiresAt||0)>oraServerApp()){
+      await verificaAccesso(user);
+      return;
+    }
+    const claimRef = db.ref('accessCodes/' + code + '/claim');
+    let claim = null;
+    try{ claim=(await claimRef.once('value')).val(); }
+    catch(err){
+      if(!accessoNegatoDaRegole(err)) throw err;
+      await registraTentativoSecondoDispositivo(code, user.uid);
+      status.textContent = 'Codice già utilizzato o non più disponibile.';
+      status.classList.add('error');
+      return;
+    }
+    if(claim && claim.uid !== user.uid){
+      await registraTentativoSecondoDispositivo(code, user.uid);
+      status.textContent = 'Codice già utilizzato su un altro dispositivo.';
+      status.classList.add('error');
+      return;
+    }
+    if(claim && Number(claim.expiresAt||0) && Number(claim.expiresAt) <= oraServerApp()){
+      mostraAccessoNegato('Questo codice è scaduto. Chiedi un nuovo codice all’organizzazione.');
+      return;
+    }
+    if(!claim){
+      const offsetSnap = await db.ref('.info/serverTimeOffset').once('value');
+      window.__accessServerOffset = Number(offsetSnap.val()) || 0;
+      const activatedAt = oraServerApp();
+      let expiresAt = Number(info.expiresAt || 0);
+      if(info.expiryMode === 'duration') expiresAt = activatedAt + Number(info.durationDays) * 86400000;
+      claim = {uid:user.uid, activatedAt:firebase.database.ServerValue.TIMESTAMP, expiresAt};
+      try{ await claimRef.set(claim); }
+      catch(err){
+        if(!accessoNegatoDaRegole(err)) throw err;
+        const sameProfile=(await db.ref('accessUsers/' + user.uid).once('value')).val();
+        if(sameProfile && sameProfile.code===code){
+          await verificaAccesso(user);
+          return;
+        }
+        await registraTentativoSecondoDispositivo(code, user.uid);
+        status.textContent = 'Codice già utilizzato o non più disponibile.';
+        status.classList.add('error');
+        return;
+      }
+      claim = (await claimRef.once('value')).val();
+    }
+    await db.ref('accessUsers/' + user.uid).set({
+      code, expiresAt:Number(claim.expiresAt || 0), activatedAt:Number(claim.activatedAt || oraServerApp())
+    });
+    document.getElementById('accessCodeInput').value = '';
+    const url = new URL(window.location.href);
+    if(url.searchParams.has('codice')){
+      url.searchParams.delete('codice');
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+    await verificaAccesso(user);
+  }catch(err){
+    console.error('Riscatto codice fallito:', err);
+    status.textContent = 'Impossibile verificare il codice. Controlla la connessione e riprova.';
+    status.classList.add('error');
+  }finally{ submit.disabled = false; }
+}
+
+document.getElementById('accessCodeForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  riscattaCodice(document.getElementById('accessCodeInput').value);
+});
+document.getElementById('accessGateAdmin').addEventListener('click', ()=>document.getElementById('btnLock').click());
+
+async function verificaAdmin(user){
+  if(!user){ impostaAdmin(false); return; }
+  try{
+    const ref = db.ref('admins/' + user.uid);
+    const snap = await ref.once('value');
+    const frase = snap.val();
+    if(typeof frase === 'string'){
+      await ref.set(frase);
+      impostaAdmin(true, user.uid);
+      return;
+    }
+  }catch(err){
+    console.warn('Verifica ruolo amministratore fallita:', err);
+  }
+  impostaAdmin(false);
+}
+auth.onAuthStateChanged(user=>{
+  if(!user){
+    mostraAccessoNegato('Connessione al servizio di accesso…');
+    auth.signInAnonymously().catch(err=>{
+      console.error('Accesso anonimo Firebase non riuscito:', err);
+      mostraAccessoNegato('Non è stato possibile collegarsi al servizio di accesso.', 'Accesso non disponibile.');
+    });
+    return;
+  }
+  if(accessEnabledRef) accessEnabledRef.off('value');
+  accessEnabledRef = db.ref('accessControl/enabled');
+  accessEnabledRef.on('value', snap=>{
+    if(snap.val() === true && !UNLOCKED) verificaAccesso(user);
+    else if(snap.val() !== true && !ACCESS_ALLOWED) consentiAccessoPagina();
+  });
+  db.ref('.info/serverTimeOffset').once('value').then(s=>{ window.__accessServerOffset = Number(s.val()) || 0; }).catch(()=>{});
+  verificaAdmin(user);
+});
 
 function updateLockUI(){
   const btn = document.getElementById('btnLock');
@@ -1237,6 +1613,7 @@ function updateLockUI(){
   const btnSettings = document.getElementById('btnSettings');
   const multiClientField = document.getElementById('multiClientField');
   const btnLog = document.getElementById('btnLog');
+  const btnAccessManager = document.getElementById('btnAccessManager');
   const btnFindOnFedernuoto = document.getElementById('btnFindOnFedernuoto');
   btn.textContent = UNLOCKED ? '🛡️ Amministratore (torna a Utente)' : '👤 Modalità Utente';
   labelUpload.style.display = canEdit() ? 'inline-flex' : 'none';
@@ -1246,6 +1623,7 @@ function updateLockUI(){
   if(multiClientField) multiClientField.style.display = UNLOCKED ? 'flex' : 'none';
   document.getElementById('piscineAdmin').style.display = UNLOCKED ? 'flex' : 'none';
   if(btnLog) btnLog.style.display = UNLOCKED ? 'inline-flex' : 'none';
+  if(btnAccessManager) btnAccessManager.style.display = UNLOCKED ? 'inline-flex' : 'none';
   document.getElementById('btnImportaRisultati').style.display = UNLOCKED ? 'inline-flex' : 'none';
   if(!UNLOCKED){
     document.getElementById('risImportModal').classList.remove('show');
@@ -1281,6 +1659,312 @@ document.getElementById('btnLock').addEventListener('click', async ()=>{
       alert('Sblocco non riuscito: ' + msg);
     }
   }
+});
+
+document.getElementById('btnAccessManager').addEventListener('click', async ()=>{
+  if(!UNLOCKED) return;
+  document.getElementById('accessManagerModal').classList.add('show');
+  mostraStatoGestioneAccessi('');
+  await renderGestioneAccessi();
+});
+document.getElementById('accessManagerClose').addEventListener('click', ()=>document.getElementById('accessManagerModal').classList.remove('show'));
+document.getElementById('accessManagerModal').addEventListener('click', e=>{
+  if(e.target.id === 'accessManagerModal') document.getElementById('accessManagerModal').classList.remove('show');
+});
+document.getElementById('accessExpiryMode').addEventListener('change', ()=>{
+  const annual = document.getElementById('accessExpiryMode').value === 'annual';
+  document.getElementById('accessAnnualField').hidden = !annual;
+  document.getElementById('accessDurationField').hidden = annual;
+});
+
+const ACCESS_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ACCESS_DAY_MS = 86400000;
+const accessCodesRef = db.ref('accessCodes');
+const accessControlRef = db.ref('accessControl');
+
+function formatoCodiceAccesso(code){
+  return String(code).replace(/(.{4})(?=.)/g,'$1-');
+}
+function nuovoCodiceAccesso(){
+  const bytes = new Uint8Array(20);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b=>ACCESS_CODE_ALPHABET[b % ACCESS_CODE_ALPHABET.length]).join('');
+}
+function prossimaScadenzaAnnuale(giornoMese){
+  const match = /^(\d{2})\/(\d{2})$/.exec(String(giornoMese || ''));
+  if(!match) throw new Error('Inserisci la data annuale nel formato GG/MM.');
+  const day = Number(match[1]), month = Number(match[2]);
+  const now = new Date(oraServerApp());
+  let year = now.getFullYear();
+  function expiry(y){
+    const check = new Date(y, month - 1, day);
+    if(check.getFullYear() !== y || check.getMonth() !== month - 1 || check.getDate() !== day)
+      throw new Error('La data annuale non esiste nel calendario.');
+    return new Date(y, month - 1, day + 1, 0, 0, 0, 0).getTime() - 1;
+  }
+  for(let i=0;i<8;i++){
+    const check = new Date(year, month - 1, day);
+    if(check.getFullYear() === year && check.getMonth() === month - 1 && check.getDate() === day){
+      const value=expiry(year);
+      if(value>oraServerApp()) return value;
+    }
+    year++;
+  }
+  throw new Error('La data annuale non esiste nel calendario.');
+}
+function descriviStatoCodice(code, record){
+  const pub = record.public || {};
+  if(pub.status === 'revoked') return 'REVOCATO';
+  if(pub.status === 'replaced') return 'SOSTITUITO';
+  const claim = record.claim;
+  const expiry = Number((claim && claim.expiresAt) || pub.expiresAt || 0);
+  if(expiry && expiry <= oraServerApp()) return 'SCADUTO';
+  return claim && claim.uid ? 'ATTIVO' : 'DISPONIBILE';
+}
+function descriviEventoAccesso(event){
+  const labels = {
+    generated:'Generato',
+    activated:'Attivato',
+    shared:'Condivisione avviata',
+    copied:'Codice copiato',
+    contact_updated:'Contatto aggiornato',
+    renewed:'Rinnovato',
+    revoked:'Revocato',
+    replaced:'Sostituito',
+    second_device_attempt:'Tentativo da un altro browser'
+  };
+  const when = Number(event.at || event.createdAt || 0);
+  const recipient = event.recipient ? ` · ${event.recipient}` : '';
+  const channel = event.channel ? ` · ${event.channel}` : '';
+  return `${labels[event.type] || event.type || 'Attività'}${recipient}${channel}${when ? ' · ' + new Date(when).toLocaleString('it-IT') : ''}`;
+}
+async function scriviEventoCodice(code, type, extra){
+  const eventRef = accessCodesRef.child(code).child('events').push();
+  await eventRef.set({type, at:firebase.database.ServerValue.TIMESTAMP, code:formatoCodiceAccesso(code), ...(extra || {})});
+}
+function mostraStatoGestioneAccessi(message, isError){
+  const el = document.getElementById('accessManagerStatusText');
+  el.textContent = message || '';
+  el.style.color = isError ? 'var(--danger)' : 'var(--text-dim)';
+}
+async function renderGestioneAccessi(){
+  if(!UNLOCKED) return;
+  try{
+    const [enabledSnap, codesSnap, controlSnap] = await Promise.all([
+      accessControlRef.child('enabled').once('value'),
+      accessCodesRef.once('value'),
+      accessControlRef.once('value')
+    ]);
+    document.getElementById('accessControlEnabled').checked = enabledSnap.val() === true;
+    const control = controlSnap.val() || {};
+    document.getElementById('accessLastClearedText').textContent = control.activityLastClearedAt ? `Ultima pulizia: ${new Date(Number(control.activityLastClearedAt)).toLocaleString('it-IT')}` : '';
+    const cleanupDate = control.activityCleanupAt ? new Date(Number(control.activityCleanupAt)) : null;
+    document.getElementById('accessCleanupDate').value = cleanupDate && !isNaN(cleanupDate) ? cleanupDate.toISOString().slice(0,10) : '';
+    const codes = codesSnap.val() || {};
+    const list = document.getElementById('accessCodeList');
+    const ordered = Object.entries(codes).sort((a,b)=>Number(b[1].createdAt||0)-Number(a[1].createdAt||0));
+    if(!ordered.length){ list.innerHTML = '<div class="monitor-empty">Non ci sono ancora codici. Generane uno prima di attivare l’accesso riservato.</div>'; return; }
+    list.innerHTML = ordered.map(([code,record])=>{
+      const state = descriviStatoCodice(code,record);
+      const pub = record.public || {};
+      const claim = record.claim || {};
+      const expiresAt = Number(claim.expiresAt || pub.expiresAt || 0);
+      const expiryText = expiresAt ? `Scadenza: ${new Date(expiresAt).toLocaleDateString('it-IT')}` : (pub.expiryMode === 'duration' ? `${pub.durationDays} giorni dall’attivazione` : 'Scadenza non impostata');
+      const events = record.events ? Object.values(record.events).sort((a,b)=>Number(b.at||0)-Number(a.at||0)).slice(0,20) : [];
+      const attempts = record.attempts ? Object.values(record.attempts).map(a=>({...a,type:'second_device_attempt'})) : [];
+      const history = [...events,...attempts];
+      if(claim.uid) history.push({type:'activated',at:claim.activatedAt});
+      history.sort((a,b)=>Number(b.at||0)-Number(a.at||0));
+      return `<article class="access-code-card" data-access-code="${escapeHtml(code)}">
+        <div class="access-code-head"><div><b>${escapeHtml(record.label || 'Tifoso')}</b> · <strong>${state}</strong><div class="access-code-token">${escapeHtml(formatoCodiceAccesso(code))}</div><div class="fed-item-meta">${escapeHtml(expiryText)}</div></div>
+          <button type="button" class="btn small ghost" data-access-action="copy">Copia</button></div>
+        <div class="access-code-fields">
+          <label>Nome o soprannome<input data-access-field="contactName" value="${escapeHtml(record.contactName || '')}" maxlength="80"></label>
+          <label>Telefono (facoltativo)<input data-access-field="phone" type="tel" value="${escapeHtml(record.phone || '')}" maxlength="30" autocomplete="tel" placeholder="+39 …"></label>
+        </div>
+        <div class="access-share-form">
+          <label>Destinatario per il registro<input data-access-field="recipient" value="${escapeHtml(record.contactName || '')}" maxlength="80" placeholder="Nome o soprannome"></label>
+          <label>Invia tramite<select data-access-field="channel"><option value="WhatsApp">WhatsApp</option><option value="Telegram">Telegram</option><option value="Altro">Altro / Condividi</option></select></label>
+        </div>
+        <div class="access-code-actions">
+          <button type="button" class="btn small primary" data-access-action="save">Salva contatto</button>
+          <button type="button" class="btn small ghost" data-access-action="share">Condividi</button>
+          <button type="button" class="btn small ghost" data-access-action="renew">Rinnova</button>
+          <button type="button" class="btn small ghost" data-access-action="replace">Sostituisci</button>
+          <button type="button" class="btn small danger" data-access-action="revoke">Revoca</button>
+        </div>
+        <div class="access-code-events">${history.length ? history.map(e=>`<div class="access-event">${escapeHtml(descriviEventoAccesso(e))}</div>`).join('') : '<div class="access-event">Nessuna altra attività registrata.</div>'}</div>
+      </article>`;
+    }).join('');
+    list.querySelectorAll('[data-access-field="channel"]').forEach(select=>select.value='WhatsApp');
+  }catch(err){
+    console.error('Lettura gestione accessi fallita:', err);
+    mostraStatoGestioneAccessi('Non è stato possibile caricare i codici. Controlla la connessione e le regole Firebase.', true);
+  }
+}
+
+document.getElementById('accessControlEnabled').addEventListener('change', async e=>{
+  if(!UNLOCKED){ e.target.checked=false; return; }
+  if(e.target.checked){
+    const snap=await accessCodesRef.once('value');
+    const codes=snap.val()||{};
+    const hasUsable=Object.entries(codes).some(([code,record])=>['DISPONIBILE','ATTIVO'].includes(descriviStatoCodice(code,record)));
+    if(!hasUsable){
+      e.target.checked=false;
+      mostraStatoGestioneAccessi('Crea e distribuisci almeno un codice non scaduto prima di attivare il blocco.',true);
+      return;
+    }
+    if(!confirm('Attivare l’accesso con codice? Chi non ha ancora un codice non vedrà più i dati.')){e.target.checked=false;return;}
+  } else if(!confirm('Disattivare temporaneamente il blocco dei codici? I dati torneranno accessibili senza codice.')){
+    e.target.checked=true; return;
+  }
+  try{ await accessControlRef.child('enabled').set(e.target.checked); mostraStatoGestioneAccessi('Impostazione aggiornata.'); }
+  catch(err){ console.error('Aggiornamento accesso riservato fallito:',err); e.target.checked=!e.target.checked; mostraStatoGestioneAccessi('Non è stato possibile aggiornare le regole di accesso.',true); }
+});
+
+document.getElementById('accessGenerateButton').addEventListener('click', async ()=>{
+  if(!UNLOCKED) return;
+  const count=Number(document.getElementById('accessGenerateCount').value);
+  const mode=document.getElementById('accessExpiryMode').value;
+  if(!Number.isInteger(count)||count<1||count>100){mostraStatoGestioneAccessi('Scegli un numero di codici da 1 a 100.',true);return;}
+  let expiresAt=0, annualDate='', durationDays=0;
+  try{
+    if(mode==='annual'){annualDate=document.getElementById('accessAnnualDate').value.trim();expiresAt=prossimaScadenzaAnnuale(annualDate);}
+    else {durationDays=Number(document.getElementById('accessDurationDays').value); if(!Number.isInteger(durationDays)||durationDays<1||durationDays>3650) throw new Error('La validità deve essere tra 1 e 3650 giorni.');}
+  }catch(err){mostraStatoGestioneAccessi(err.message,true);return;}
+  const button=document.getElementById('accessGenerateButton'); button.disabled=true;
+  try{
+    const counter=accessControlRef.child('nextNumber');
+    const result=await counter.transaction(value=>(Number(value)||1)+count);
+    if(!result.committed) throw new Error('Non è stato possibile assegnare i numeri ai tifosi.');
+    const first=Number(result.snapshot.val())-count;
+    for(let i=0;i<count;i++){
+      let code=nuovoCodiceAccesso();
+      while((await accessCodesRef.child(code).once('value')).exists()) code=nuovoCodiceAccesso();
+      const record={
+        label:`Tifoso ${String(first+i).padStart(2,'0')}`, contactName:'', phone:'',
+        createdAt:firebase.database.ServerValue.TIMESTAMP,
+        public:{status:'available',expiryMode:mode,expiresAt:mode==='annual'?expiresAt:null,annualDate:mode==='annual'?annualDate:null,durationDays:mode==='duration'?durationDays:null},
+        canone:{enabled:false,expiresAt:0}, eventoScadenza:{enabled:false,rule:''},
+        events:{generated:{type:'generated',at:firebase.database.ServerValue.TIMESTAMP,code:formatoCodiceAccesso(code)}}
+      };
+      await accessCodesRef.child(code).set(record);
+    }
+    mostraStatoGestioneAccessi(`${count} codic${count===1?'e generato':'i generati'}. Condividili in privato prima di attivare l’accesso riservato.`);
+    await renderGestioneAccessi();
+  }catch(err){console.error('Generazione codici fallita:',err);mostraStatoGestioneAccessi('Generazione non riuscita: '+String(err.message||err),true);}
+  finally{button.disabled=false;}
+});
+
+document.getElementById('accessCodeList').addEventListener('click',async e=>{
+  const button=e.target.closest('[data-access-action]');
+  if(!button||!UNLOCKED) return;
+  const card=button.closest('.access-code-card');
+  const code=card.dataset.accessCode;
+  const recordSnap=await accessCodesRef.child(code).once('value');
+  const record=recordSnap.val();
+  if(!record) return;
+  const action=button.dataset.accessAction;
+  const fields={};
+  card.querySelectorAll('[data-access-field]').forEach(el=>fields[el.dataset.accessField]=el.value.trim());
+  try{
+    if(action==='save'){
+      await accessCodesRef.child(code).update({contactName:fields.contactName||'',phone:fields.phone||''});
+      await scriviEventoCodice(code,'contact_updated',{recipient:fields.contactName||''});
+      mostraStatoGestioneAccessi('Contatto salvato.');
+    }else if(action==='copy'){
+      await navigator.clipboard.writeText(formatoCodiceAccesso(code));
+      await scriviEventoCodice(code,'copied',{recipient:fields.recipient||''});
+      mostraStatoGestioneAccessi('Codice copiato.');
+    }else if(action==='share'){
+      const recipient=fields.recipient;
+      if(!recipient){mostraStatoGestioneAccessi('Inserisci il nome o soprannome del destinatario per il registro.',true);return;}
+      const phone=String(fields.phone||'').replace(/[^\d]/g,'');
+      const url=new URL(window.location.href); url.searchParams.set('codice',formatoCodiceAccesso(code));
+      const message=`Ciao! Ecco il tuo accesso a Orari·Batterie: ${url.href} Il codice vale per un solo browser.`;
+      const channel=fields.channel;
+      const eventPromise=scriviEventoCodice(code,'shared',{recipient,channel});
+      if(channel==='WhatsApp') window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`,'_blank','noopener');
+      else if(channel==='Telegram') window.open(`https://t.me/share/url?url=${encodeURIComponent(url.href)}&text=${encodeURIComponent(message)}`,'_blank','noopener');
+      else if(navigator.share) navigator.share({title:'Accesso Orari·Batterie',text:message,url:url.href}).catch(()=>{});
+      else await navigator.clipboard.writeText(message);
+      await eventPromise;
+      await accessCodesRef.child(code).update({contactName:recipient,phone:fields.phone||''});
+      mostraStatoGestioneAccessi('Condivisione avviata e registrata. La consegna o lettura non è verificabile dall’app.');
+    }else if(action==='revoke'){
+      if(!confirm(`Revocare il codice ${formatoCodiceAccesso(code)}? L’accesso verrà bloccato.`)) return;
+      await accessCodesRef.child(code).child('public').update({status:'revoked'});
+      await scriviEventoCodice(code,'revoked',{recipient:record.contactName||''});
+      mostraStatoGestioneAccessi('Codice revocato.');
+    }else if(action==='renew'){
+      if(record.public.status!=='available'){mostraStatoGestioneAccessi('Un codice revocato o sostituito non può essere rinnovato.',true);return;}
+      if(record.public.expiryMode==='duration' && !(record.claim&&record.claim.uid)){
+        mostraStatoGestioneAccessi('La durata decorre dall’attivazione: questo codice non ancora usato non deve essere rinnovato.');
+        return;
+      }
+      const nextExpiry=record.public.expiryMode==='annual'
+        ? prossimaScadenzaAnnuale(record.public.annualDate)
+        : oraServerApp()+Number(record.public.durationDays)*ACCESS_DAY_MS;
+      const updates={};
+      updates[`accessCodes/${code}/public/expiresAt`]=nextExpiry;
+      if(record.claim&&record.claim.uid){
+        updates[`accessCodes/${code}/claim/expiresAt`]=nextExpiry;
+        updates[`accessUsers/${record.claim.uid}/expiresAt`]=nextExpiry;
+      }
+      await db.ref().update(updates);
+      await scriviEventoCodice(code,'renewed',{expiresAt:nextExpiry});
+      mostraStatoGestioneAccessi(`Codice rinnovato fino al ${new Date(nextExpiry).toLocaleDateString('it-IT')}.`);
+    }else if(action==='replace'){
+      if(!confirm('Sostituire questo codice? Il codice precedente verrà revocato e dovrai inviare quello nuovo.')) return;
+      const replacement=nuovoCodiceAccesso();
+      const createdAt=firebase.database.ServerValue.TIMESTAMP;
+      const publicData={...record.public,status:'available'};
+      if(publicData.expiryMode==='annual') publicData.expiresAt=prossimaScadenzaAnnuale(publicData.annualDate);
+      else publicData.expiresAt=null;
+      const replacementRecord={
+        label:record.label,contactName:record.contactName||'',phone:record.phone||'',createdAt,public:publicData,
+        canone:{enabled:false,expiresAt:0},eventoScadenza:{enabled:false,rule:''},
+        events:{generated:{type:'generated',at:createdAt,code:formatoCodiceAccesso(replacement)},replaced:{type:'replaced',at:createdAt,code:formatoCodiceAccesso(replacement)}}
+      };
+      const updates={};
+      updates[`accessCodes/${code}/public/status`]='replaced';
+      updates[`accessCodes/${code}/replacedBy`]=replacement;
+      updates[`accessCodes/${code}/events/${accessCodesRef.child(code).child('events').push().key}`]={
+        type:'replaced',at:firebase.database.ServerValue.TIMESTAMP,code:formatoCodiceAccesso(code),replacement:formatoCodiceAccesso(replacement)
+      };
+      updates[`accessCodes/${replacement}`]=replacementRecord;
+      await db.ref().update(updates);
+      mostraStatoGestioneAccessi(`Nuovo codice creato: ${formatoCodiceAccesso(replacement)}. Condividilo in privato.`);
+    }
+    await renderGestioneAccessi();
+  }catch(err){console.error('Operazione codice fallita:',err);mostraStatoGestioneAccessi('Operazione non riuscita: '+String(err.message||err),true);}
+});
+
+document.getElementById('accessCleanupSave').addEventListener('click',async ()=>{
+  const value=document.getElementById('accessCleanupDate').value;
+  if(!value){mostraStatoGestioneAccessi('Scegli una data di fine stagione.',true);return;}
+  const date=new Date(value+'T23:59:59');
+  if(isNaN(date)||date.getTime()<=oraServerApp()){mostraStatoGestioneAccessi('La data deve essere futura.',true);return;}
+  try{await accessControlRef.child('activityCleanupAt').set(date.getTime());mostraStatoGestioneAccessi('Pulizia automatica programmata per '+date.toLocaleDateString('it-IT')+'.');}
+  catch(err){console.error('Salvataggio pulizia registro fallito:',err);mostraStatoGestioneAccessi('Non è stato possibile programmare la pulizia.',true);}
+});
+document.getElementById('accessClearLog').addEventListener('click',async ()=>{
+  if(!UNLOCKED||!confirm('Svuotare ora il registro attività di tutti i codici? I codici e gli accessi non verranno cancellati.')) return;
+  try{
+    const snap=await accessCodesRef.once('value');
+    const updates={};
+    Object.keys(snap.val()||{}).forEach(code=>{
+      updates[`accessCodes/${code}/events`]=null;
+      updates[`accessCodes/${code}/attempts`]=null;
+    });
+    const paths=Object.entries(updates);
+    for(let i=0;i<paths.length;i+=400){
+      await db.ref().update(Object.fromEntries(paths.slice(i,i+400)));
+    }
+    await accessControlRef.child('activityLastClearedAt').set(firebase.database.ServerValue.TIMESTAMP);
+    mostraStatoGestioneAccessi('Registro attività svuotato.');
+    await renderGestioneAccessi();
+  }catch(err){console.error('Pulizia registro fallita:',err);mostraStatoGestioneAccessi('Non è stato possibile svuotare il registro.',true);}
 });
 
 /* ============================================================
@@ -3532,6 +4216,7 @@ document.getElementById('btnClearLog').addEventListener('click', async ()=>{
   await auditLogRef.remove();
 });
 
+function attachAuditListener(){
 auditLogRef.limitToLast(200).on('value', snap=>{
   const val = snap.val();
   const entries = val ? Object.values(val).sort((a,b)=> new Date(b.timestamp) - new Date(a.timestamp)) : [];
@@ -3552,6 +4237,7 @@ auditLogRef.limitToLast(200).on('value', snap=>{
     </div>`;
   }).join('');
 });
+}
 
 /* ============================================================
    SYNC FIREBASE
@@ -3583,6 +4269,7 @@ function hideMaintenanceToast(){
   document.getElementById('maintenanceToast').classList.remove('show');
 }
 
+function attachMaintenanceListener(){
 maintenanceRef.on('value', snap=>{
   const v = snap.val();
   if(!maintenanceInitialized){
@@ -3595,6 +4282,7 @@ maintenanceRef.on('value', snap=>{
     showMaintenanceToast();
   }
 });
+}
 
 document.getElementById('btnWipeMonitor').addEventListener('click', async ()=>{
   if(!UNLOCKED) return;
@@ -3621,11 +4309,32 @@ document.getElementById('btnWipeMonitor').addEventListener('click', async ()=>{
   }
 });
 
+function attachMonitoratiListener(){
 monitoratiRef.on('value', snap=>{
   const val = snap.val();
   STATE.monitorati = val ? Object.keys(val).filter(k=>val[k]) : [];
   renderMonitor();
 });
+}
+
+let realtimeListenersStarted = false;
+function startRealtimeListeners(){
+  if(realtimeListenersStarted || !ACCESS_ALLOWED) return;
+  realtimeListenersStarted = true;
+  attachSettingsListener();
+  attachAuditListener();
+  attachMaintenanceListener();
+  attachMonitoratiListener();
+}
+function stopRealtimeListeners(){
+  if(!realtimeListenersStarted) return;
+  realtimeListenersStarted = false;
+  settingsGlobalRef.off('value');
+  if(sessionRef) sessionRef.off('value');
+  auditLogRef.off('value');
+  maintenanceRef.off('value');
+  monitoratiRef.off('value');
+}
 
 function syncSettingsFields(){
   document.getElementById('setCorsie').value = STATE.meta.corsie ?? 10;
