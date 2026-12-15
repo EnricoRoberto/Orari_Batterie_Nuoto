@@ -10,33 +10,69 @@
         ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (newData.isString() && root.child('config/adminPass').isString() && root.child('config/adminPass').val().length >= 12 && newData.val() === root.child('config/adminPass').val().toLowerCase()))"
       }
     },
-    "session": {
+    "accessControl": {
       ".read": true,
-      ".write": "auth != null && root.child('config/adminPass').isString() && root.child('config/adminPass').val().length >= 12 && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()"
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()"
+    },
+    "accessCodes": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()",
+      "$code": {
+        ".read": "auth != null && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()",
+        "public": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()"
+        },
+        "claim": {
+          ".read": "(auth != null && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()) || (auth != null && (!data.exists() || data.child('uid').val() === auth.uid))",
+          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && root.child('accessCodes').child($code).child('public/status').val() === 'available' && newData.child('activatedAt').isNumber() && newData.child('activatedAt').val() <= now && newData.child('activatedAt').val() >= now - 120000 && newData.child('expiresAt').isNumber() && newData.child('expiresAt').val() > now && ((!root.child('accessUsers').child(auth.uid).exists()) || root.child('accessUsers').child(auth.uid).child('expiresAt').val() <= now || root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('public/status').val() !== 'available') && ((root.child('accessCodes').child($code).child('public/expiryMode').val() === 'annual' && newData.child('expiresAt').val() === root.child('accessCodes').child($code).child('public/expiresAt').val()) || (root.child('accessCodes').child($code).child('public/expiryMode').val() === 'duration' && root.child('accessCodes').child($code).child('public/durationDays').isNumber() && root.child('accessCodes').child($code).child('public/durationDays').val() >= 1 && root.child('accessCodes').child($code).child('public/durationDays').val() <= 3650 && newData.child('expiresAt').val() >= newData.child('activatedAt').val() + root.child('accessCodes').child($code).child('public/durationDays').val() * 86400000 - 120000 && newData.child('expiresAt').val() <= newData.child('activatedAt').val() + root.child('accessCodes').child($code).child('public/durationDays').val() * 86400000 + 120000))",
+          ".validate": "newData.hasChildren(['uid', 'activatedAt', 'expiresAt']) && newData.child('uid').isString() && newData.child('activatedAt').isNumber() && newData.child('expiresAt').isNumber()"
+        },
+        "attempts": {
+          ".read": "auth != null && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('accessCodes').child($code).child('public/status').val() === 'available' && root.child('accessCodes').child($code).child('claim/uid').isString() && root.child('accessCodes').child($code).child('claim/uid').val() !== auth.uid && newData.child('type').val() === 'second_device_attempt' && newData.child('at').isNumber() && newData.child('at').val() <= now && newData.child('at').val() >= now - 120000"
+          }
+        },
+        "events": {
+          ".write": "auth != null && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()"
+        }
+      }
+    },
+    "accessUsers": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase())",
+        ".write": "auth != null && (root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase() || (auth.uid === $uid && newData.hasChildren(['code', 'expiresAt', 'activatedAt']) && newData.child('code').isString() && root.child('accessCodes').child(newData.child('code').val()).child('claim/uid').val() === auth.uid && root.child('accessCodes').child(newData.child('code').val()).child('public/status').val() === 'available' && root.child('accessCodes').child(newData.child('code').val()).child('claim/activatedAt').val() === newData.child('activatedAt').val() && root.child('accessCodes').child(newData.child('code').val()).child('claim/expiresAt').val() === newData.child('expiresAt').val() && newData.child('expiresAt').val() > now && ((!data.exists()) || data.child('expiresAt').val() <= now || root.child('accessCodes').child(data.child('code').val()).child('public/status').val() !== 'available')))",
+        ".validate": "newData.hasChildren(['code', 'expiresAt', 'activatedAt']) && newData.child('code').isString() && newData.child('expiresAt').isNumber() && newData.child('activatedAt').isNumber()"
+      }
+    },
+    "session": {
+      ".read": "auth != null && (root.child('accessControl/enabled').val() !== true || root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase() || (root.child('accessUsers').child(auth.uid).child('expiresAt').isNumber() && root.child('accessUsers').child(auth.uid).child('expiresAt').val() > now && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('public/status').val() === 'available' && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/uid').val() === auth.uid && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/expiresAt').val() > now))",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()"
     },
     "sessions": {
-      ".read": true,
-      ".write": true
+      ".read": "auth != null && (root.child('accessControl/enabled').val() !== true || root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase() || (root.child('accessUsers').child(auth.uid).child('expiresAt').isNumber() && root.child('accessUsers').child(auth.uid).child('expiresAt').val() > now && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('public/status').val() === 'available' && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/uid').val() === auth.uid && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/expiresAt').val() > now))",
+      ".write": "auth != null && (root.child('accessControl/enabled').val() !== true || root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase() || (root.child('accessUsers').child(auth.uid).child('expiresAt').isNumber() && root.child('accessUsers').child(auth.uid).child('expiresAt').val() > now && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('public/status').val() === 'available' && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/uid').val() === auth.uid && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/expiresAt').val() > now))"
     },
     "monitorati": {
-      ".read": true,
-      ".write": true
+      ".read": "auth != null && (root.child('accessControl/enabled').val() !== true || root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase() || (root.child('accessUsers').child(auth.uid).child('expiresAt').isNumber() && root.child('accessUsers').child(auth.uid).child('expiresAt').val() > now && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('public/status').val() === 'available' && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/uid').val() === auth.uid && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/expiresAt').val() > now))",
+      ".write": "auth != null && (root.child('accessControl/enabled').val() !== true || root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase() || (root.child('accessUsers').child(auth.uid).child('expiresAt').isNumber() && root.child('accessUsers').child(auth.uid).child('expiresAt').val() > now && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('public/status').val() === 'available' && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/uid').val() === auth.uid && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/expiresAt').val() > now))"
     },
     "maintenance_monitorati": {
-      ".read": true,
-      ".write": true
+      ".read": "auth != null && (root.child('accessControl/enabled').val() !== true || root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase() || (root.child('accessUsers').child(auth.uid).child('expiresAt').isNumber() && root.child('accessUsers').child(auth.uid).child('expiresAt').val() > now && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('public/status').val() === 'available' && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/uid').val() === auth.uid && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/expiresAt').val() > now))",
+      ".write": "auth != null && (root.child('accessControl/enabled').val() !== true || root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase() || (root.child('accessUsers').child(auth.uid).child('expiresAt').isNumber() && root.child('accessUsers').child(auth.uid).child('expiresAt').val() > now && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('public/status').val() === 'available' && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/uid').val() === auth.uid && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/expiresAt').val() > now))"
     },
     "settings_global": {
-      ".read": true,
-      ".write": "auth != null && root.child('config/adminPass').isString() && root.child('config/adminPass').val().length >= 12 && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()"
+      ".read": "auth != null && (root.child('accessControl/enabled').val() !== true || root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase() || (root.child('accessUsers').child(auth.uid).child('expiresAt').isNumber() && root.child('accessUsers').child(auth.uid).child('expiresAt').val() > now && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('public/status').val() === 'available' && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/uid').val() === auth.uid && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/expiresAt').val() > now))",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()"
     },
     "audit_log": {
-      ".read": true,
-      ".write": true
+      ".read": "auth != null && (root.child('accessControl/enabled').val() !== true || root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase() || (root.child('accessUsers').child(auth.uid).child('expiresAt').isNumber() && root.child('accessUsers').child(auth.uid).child('expiresAt').val() > now && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('public/status').val() === 'available' && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/uid').val() === auth.uid && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/expiresAt').val() > now))",
+      ".write": "auth != null && (root.child('accessControl/enabled').val() !== true || root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase() || (root.child('accessUsers').child(auth.uid).child('expiresAt').isNumber() && root.child('accessUsers').child(auth.uid).child('expiresAt').val() > now && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('public/status').val() === 'available' && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/uid').val() === auth.uid && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/expiresAt').val() > now))"
     },
     "risultati_archivio": {
-      ".read": true,
-      ".write": "auth != null && root.child('config/adminPass').isString() && root.child('config/adminPass').val().length >= 12 && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()"
+      ".read": "auth != null && (root.child('accessControl/enabled').val() !== true || root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase() || (root.child('accessUsers').child(auth.uid).child('expiresAt').isNumber() && root.child('accessUsers').child(auth.uid).child('expiresAt').val() > now && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('public/status').val() === 'available' && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/uid').val() === auth.uid && root.child('accessCodes').child(root.child('accessUsers').child(auth.uid).child('code').val()).child('claim/expiresAt').val() > now))",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()"
     }
   }
 }
