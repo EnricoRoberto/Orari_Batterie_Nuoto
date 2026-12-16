@@ -211,7 +211,12 @@ html.access-locked,html.access-locked body{overflow:hidden!important;}
 .ris-atleta-head{
   border:1px solid var(--line); border-left:4px solid var(--water); border-radius:8px;
   padding:10px 14px; margin-bottom:10px; background:var(--navy-panel-2);
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px;
 }
+.ris-atleta-info{flex:1 1 220px; min-width:0;}
+.ris-andamento{flex:0 1 240px; min-width:150px;}
+.ris-andamento-label{display:block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--text-faint); text-align:right;}
+.ris-andamento svg{display:block; width:100%; height:auto;}
 .ris-atleta-nome{font-weight:800; font-size:15px;}
 .ris-atleta-nome span{font-family:var(--mono); color:var(--lane-yellow); margin-left:6px;}
 .ris-atleta-meta{font-size:12px; color:var(--text-dim); margin-top:3px;}
@@ -927,7 +932,7 @@ footer.hint{
 
       <h3>Record personali e classifiche</h3>
       <p>L'archivio dei risultati raccoglie i tempi delle gare già disputate (PDF dei "Risultati" pubblicati su Federnuoto FVG) ed è lo stesso per tutti gli utenti e tutte le sessioni. Un risultato già presente non viene mai duplicato, anche se compare in più PDF.</p>
-      <p><b>🏅 Record personali</b>: cerca un atleta per cognome e/o nome; per ogni vasca (25 m / 50 m) e specialità vedi il suo miglior tempo in archivio, con data e gara. Apri una specialità per vedere tutti i suoi tempi. Gli atleti sono distinti per nome, anno di nascita e società. In caso di omonimi, cambio società o società mancante, l'Amministratore conferma l'identità prima di salvare il PDF: può mantenere gli atleti separati, associare esplicitamente i risultati a un atleta già presente oppure annullare. La scelta viene conservata nell'archivio condiviso.</p>
+      <p><b>🏅 Record personali</b>: cerca un atleta per cognome e/o nome; per ogni vasca (25 m / 50 m) e specialità vedi il suo miglior tempo in archivio, con data e gara. Apri una specialità per vedere tutti i suoi tempi. Accanto al nome, un piccolo grafico <b>Andamento</b> indica a colpo d'occhio se l'atleta sta migliorando: ogni tempo è confrontato con il precedente nella stessa specialità e la linea scende quando i tempi calano, cioè quando l'atleta diventa più veloce (la linea tratteggiata è il livello iniziale). È solo un'indicazione: compare quando ci sono almeno due tempi nella stessa specialità. Gli atleti sono distinti per nome, anno di nascita e società. In caso di omonimi, cambio società o società mancante, l'Amministratore conferma l'identità prima di salvare il PDF: può mantenere gli atleti separati, associare esplicitamente i risultati a un atleta già presente oppure annullare. La scelta viene conservata nell'archivio condiviso.</p>
       <p><b>🏆 Classifiche</b>: scegli specialità, sesso, vasca, categoria, anno di nascita e periodo. Per ogni atleta conta il miglior tempo; a parità di tempo la posizione è “ex aequo”. Clicca il nome di un atleta per aprire i suoi record personali.</p>
       <p>In entrambe le finestre, <b>Pulisci ricerca</b> azzera la ricerca corrente senza cancellare i risultati dall'archivio.</p>
       <p><b>📊 Importa risultati</b> (solo Amministratore): cerca su Federnuoto FVG i PDF dei risultati del periodo scelto (gare Master escluse), seleziona quelli da importare e premi <b>Importa selezionati</b>; in alternativa usa <b>📁 PDF dal computer</b>. Le gare già importate sono indicate e non vengono reimportate. Se il PDF non indica la vasca, si usa quella scelta in “Vasca se non indicata”. Una gara importata per errore si può eliminare dall'elenco “Gare in archivio”.</p>
@@ -2615,6 +2620,32 @@ function risRecordAtleta(prestazioni, id){
   recenti.forEach(p=>{ const k = risMaiuscolo(p.societa); if(k && !societa.has(k)) societa.set(k, p.societa); });
   return { id, nome:recenti[0].nome, anno:recenti[0].anno, societa:Array.from(societa.values()), specialita, totale:mie.length };
 }
+
+/* Andamento indicativo dei tempi: ogni tempo è confrontato con il precedente della stessa specialità;
+   le variazioni di una giornata (media geometrica) si accumulano partendo da 100.
+   Più basso = tempi più bassi (più veloce). Rapporti limitati a ±20-25% per non far dominare dati anomali. */
+function risAndamentoAtleta(rec){
+  const rapporti = new Map();
+  let inizio = null;
+  (rec ? rec.specialita : []).forEach(g=>{
+    const tempi = g.storico.filter(p=>p.data && p.cs > 0).sort((a,b)=>a.data.localeCompare(b.data));
+    if(tempi.length < 2) return;
+    if(!inizio || tempi[0].data < inizio) inizio = tempi[0].data;
+    for(let i = 1; i < tempi.length; i++){
+      const r = Math.min(1.25, Math.max(0.8, tempi[i].cs / tempi[i-1].cs));
+      if(!rapporti.has(tempi[i].data)) rapporti.set(tempi[i].data, []);
+      rapporti.get(tempi[i].data).push(r);
+    }
+  });
+  if(!inizio) return [];
+  const date = Array.from(new Set([inizio, ...rapporti.keys()])).sort();
+  let indice = 100;
+  return date.map(data=>{
+    const rr = rapporti.get(data) || [];
+    if(rr.length) indice *= Math.exp(rr.reduce((s,r)=>s + Math.log(r), 0) / rr.length);
+    return { data, indice: Math.round(indice*10)/10, confronti: rr.length };
+  });
+}
 // [RISULTATI-LOGICA-FINE]
 
 /* ============================================================
@@ -3745,6 +3776,31 @@ function risScegliAtleta(id){
   risRenderRecord();
 }
 
+function risSvgAndamento(punti){
+  if(punti.length < 2) return '';
+  const W = 240, H = 46, PX = 4, PY = 5;
+  const t = punti.map(p=>Date.parse(p.data + 'T00:00:00Z'));
+  const t0 = t[0], dt = (t[t.length-1] - t0) || 1;
+  const v = punti.map(p=>p.indice);
+  const max = Math.max(...v), min = Math.min(...v);
+  const span = Math.max(max - min, 3), mezzo = (max + min) / 2;
+  const x = i => (PX + (t[i] - t0) / dt * (W - 2*PX)).toFixed(1);
+  const y = val => (PY + (mezzo + span/2 - val) / span * (H - 2*PY)).toFixed(1);
+  const linea = punti.map((p,i)=>`${x(i)},${y(p.indice)}`).join(' ');
+  const area = `${x(0)},${H} ${linea} ${x(punti.length-1)},${H}`;
+  const ultimo = punti.length - 1;
+  const titolo = 'Andamento indicativo dei tempi: la linea scende quando l’atleta abbassa il tempo rispetto al precedente nella stessa specialità (linea tratteggiata = livello iniziale).';
+  return `<div class="ris-andamento" title="${escapeHtml(titolo)}">
+      <span class="ris-andamento-label">Andamento</span>
+      <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${escapeHtml(titolo)}">
+        <line x1="${PX}" x2="${W-PX}" y1="${y(punti[0].indice)}" y2="${y(punti[0].indice)}" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 3"/>
+        <polygon points="${area}" fill="var(--water)" fill-opacity=".12"/>
+        <polyline points="${linea}" fill="none" stroke="var(--water)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        ${punti.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.indice)}" r="${i === ultimo ? 3.2 : 2}" fill="${i === ultimo ? 'var(--water-bright)' : 'var(--water)'}"><title>${risDataIt(p.data)}</title></circle>`).join('')}
+      </svg>
+    </div>`;
+}
+
 function risRenderRecord(){
   const body = document.getElementById('recordBody');
   const status = document.getElementById('recordStatus');
@@ -3757,8 +3813,10 @@ function risRenderRecord(){
     body.innerHTML = torna + '<p class="ris-nota">Cerca un atleta per cognome e/o nome per vedere i suoi migliori tempi per specialità.</p>';
   } else {
     let html = torna + `<div class="ris-atleta-head">
-        <div class="ris-atleta-nome">${escapeHtml(rec.nome)}<span>${rec.anno}</span></div>
-        <div class="ris-atleta-meta">${escapeHtml(rec.societa.join(' · ') || '—')}${rec.societa.length > 1 ? ' — società associate dall’Amministratore' : ''} · ${rec.totale} risultat${rec.totale===1?'o':'i'} in archivio</div>
+        <div class="ris-atleta-info">
+          <div class="ris-atleta-nome">${escapeHtml(rec.nome)}<span>${rec.anno}</span></div>
+          <div class="ris-atleta-meta">${escapeHtml(rec.societa.join(' · ') || '—')}${rec.societa.length > 1 ? ' — società associate dall’Amministratore' : ''} · ${rec.totale} risultat${rec.totale===1?'o':'i'} in archivio</div>
+        </div>${risSvgAndamento(risAndamentoAtleta(rec))}
       </div>
       <p class="ris-nota">Miglior tempo in archivio per ogni specialità. Apri una specialità per vedere tutti i tempi (il migliore è evidenziato).</p>`;
     let vasca = null;
