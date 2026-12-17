@@ -246,6 +246,8 @@ amministrativi restano separati.
 
 ### Registro e pulizia fine stagione
 
+Nel pannello **Gestione accessi tifosi** i codici sono raccolti in schede compatte. Seleziona una scheda per aprire i dettagli e il registro. Su un codice revocato, **Elimina definitivamente** rimuove il codice, il contatto e tutto il relativo registro dopo conferma. Il codice eliminato non può più essere usato.
+
 Generazione, condivisione avviata, copia, attivazione, tentativo da un altro browser,
 rinnovo, revoca e sostituzione sono registrati nel ramo amministrativo del singolo codice.
 Il contatto e l'eventuale numero vengono salvati solo quando l'Amministratore li inserisce.
@@ -275,6 +277,59 @@ Prima di abilitare i codici sul sito pubblico, le nuove regole devono essere pro
 Firebase Realtime Database Emulator: accesso anonimo senza codice, codice valido,
 codice errato, seconda attivazione, scadenza, rinnovo, revoca e accesso amministratore.
 
+## Verifica "non sono un robot" (Cloudflare Turnstile)
+
+Facoltativa e indipendente dai codici. Quando è attiva, chi apre il sito spunta la
+casella Turnstile una volta ogni 30 giorni per dispositivo (UID anonimo); solo dopo
+vengono mostrati i dati oppure la richiesta del codice. Gli Amministratori sono esenti.
+La protezione è nelle regole: senza `/humanChecks/{uid}` recente il database non
+restituisce dati. Quel valore lo scrive solo il Worker Cloudflare (`worker/`), dopo aver
+verificato con Cloudflare il token Turnstile e con Google l'ID token Firebase.
+
+Costi: Turnstile è gratuito; il Worker rientra nel piano **Workers Free** (100.000
+richieste al giorno, una richiesta per verifica). Non serve il piano Blaze.
+
+### Da fare UNA volta, prima di attivarla
+
+1. **Widget Turnstile** — Cloudflare Dashboard → Turnstile → *Add widget*: modalità
+   **Managed**, hostname `swimstarttime.web.app` e `swimstarttime.firebaseapp.com`.
+   Annotare **Site key** (pubblica) e **Secret key** (riservata).
+2. **Account di servizio Firebase** — Console Firebase → Impostazioni progetto → Account
+   di servizio → *Genera nuova chiave privata*. Il file JSON è una credenziale completa:
+   non va mai caricato su GitHub né condiviso.
+3. **Worker** — da terminale nella cartella `worker/` (oppure creando il Worker dalla
+   dashboard e incollando `turnstile-worker.js`):
+
+   ```
+   npx wrangler login
+   npx wrangler deploy
+   npx wrangler secret put TURNSTILE_SECRET
+   npx wrangler secret put FIREBASE_SERVICE_ACCOUNT
+   ```
+
+   Per `TURNSTILE_SECRET` incollare la Secret key; per `FIREBASE_SERVICE_ACCOUNT`
+   l'intero contenuto del file JSON. Le variabili `FIREBASE_PROJECT_ID`,
+   `FIREBASE_DATABASE_URL` e `ALLOWED_ORIGINS` sono in `worker/wrangler.toml` (dalla
+   dashboard vanno inserite in *Settings → Variables*). Annotare l'indirizzo
+   `https://orari-turnstile.<account>.workers.dev`.
+4. **Pubblicare** `public/index.html` e `database.rules.json` con il workflow GitHub.
+   Finché la verifica non è attivata, il sito si comporta come prima.
+
+### Attivazione
+
+1. Sbloccare l'Amministratore e aprire **🔑 Gestione accessi**.
+2. Inserire Site key e indirizzo del Worker, spuntare **Verifica "non sono un robot"**
+   e premere **Salva verifica umano/robot**. Il pannello chiede di completare una prova:
+   la verifica viene salvata attiva solo se il Worker l'accetta. Se fallisce, il
+   messaggio indica cosa controllare (Secret key, account di servizio, hostname).
+3. Controllare da una finestra in incognito: deve comparire "Verifica di sicurezza",
+   poi il sito (o la richiesta del codice, se i codici sono attivi).
+
+Per disattivarla basta togliere la spunta e salvare: l'effetto è immediato.
+In caso di emergenza si può anche impostare `/accessControl/humanCheck/enabled` a
+`false` dalla console Firebase. Per revocare l'accesso del Worker, eliminare la chiave
+dell'account di servizio dalla console Google Cloud.
+
 ## Aggiornare l'app in futuro
 Basta modificare `public/index.html` e rilanciare `firebase deploy` (o solo `firebase deploy --only hosting` se non tocchi le regole DB).
 
@@ -288,6 +343,9 @@ Basta modificare `public/index.html` e rilanciare `firebase deploy` (o solo `fir
 
 /accessControl
   enabled (bool, predefinito assente/false), nextNumber, activityCleanupAt, activityLastClearedAt
+  /humanCheck: enabled (bool), siteKey, workerUrl   # verifica Turnstile, impostata dal pannello
+
+/humanChecks/{uid}             # ora (ms) dell'ultima verifica Turnstile; scritto solo dal Worker
 
 /accessCodes/{code}            # leggibile e gestibile solo dall'Amministratore
   label, contactName, phone facoltativo, createdAt
