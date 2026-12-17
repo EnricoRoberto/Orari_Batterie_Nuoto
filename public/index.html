@@ -140,6 +140,24 @@ html.access-locked,html.access-locked body{overflow:hidden!important;}
 .access-gate-status{min-height:22px; margin:10px 0 0!important; font-size:13px;}
 .access-gate-status.error{color:var(--danger);}
 .access-gate-admin{display:inline-block; margin-top:16px; color:var(--water-bright); font-size:13px;}
+.donate-btn{
+  display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:999px;
+  background:linear-gradient(135deg,#EAF5FD,#D3EBFA); border:1.5px solid #8CC4EC; color:#0B4F80;
+  font:700 13px var(--sans); text-decoration:none; white-space:nowrap; cursor:pointer;
+  box-shadow:0 2px 6px rgba(11,79,128,.12); transition:transform .15s, box-shadow .15s, background .15s;
+}
+.donate-btn:hover{background:linear-gradient(135deg,#D3EBFA,#B9DEF7); box-shadow:0 4px 12px rgba(11,79,128,.22); transform:translateY(-1px);}
+.donate-btn:hover .donate-heart{animation:donateBeat .7s ease-in-out infinite;}
+.donate-btn[hidden],.access-donate[hidden]{display:none!important;}
+.donate-heart{display:inline-block;}
+@keyframes donateBeat{0%,100%{transform:scale(1);}50%{transform:scale(1.25);}}
+.access-donate{margin-top:18px; padding-top:14px; border-top:1px dashed var(--line);}
+@media (max-width:600px){
+  .brand-title .donate-btn{margin-left:auto; width:38px; height:38px; padding:0; justify-content:center; flex:none;}
+  .brand-title .donate-text{display:none;}
+}
+.access-gate .access-donate-title{margin:0 0 8px; color:var(--text); font-weight:700; font-size:14px;}
+.access-gate .access-donate-note{margin:8px 0 0; font-size:11.5px;}
 .access-human{min-height:65px; margin:4px 0 6px;}
 .access-human[hidden],.access-human [hidden]{display:none!important;}
 .access-human > div{display:flex; justify-content:center; width:100%;}
@@ -751,6 +769,11 @@ footer.hint{
     </form>
     <p class="access-gate-status" id="accessGateStatus" role="status" aria-live="polite"></p>
     <p id="accessGateHint">Non hai un codice? Chiedilo all'organizzazione.</p>
+    <div class="access-donate" id="accessDonate" hidden>
+      <p class="access-donate-title">🏊 Ti è stato utile? Una bracciata di sostegno 💙</p>
+      <a class="donate-btn donate-link" target="_blank" rel="noopener noreferrer" hidden><span class="donate-heart">💙</span> Tieni a galla l'app</a>
+      <p class="access-donate-note">Libera e facoltativa: l'accesso non dipende dalla donazione.</p>
+    </div>
     <button class="access-gate-admin" id="accessGateAdmin" type="button">Accesso amministratore</button>
   </div>
 </div>
@@ -763,6 +786,7 @@ footer.hint{
       <div>
         <h1>Orari<span class="tick">·</span>Batterie</h1>
       </div>
+      <a class="donate-btn donate-link" target="_blank" rel="noopener noreferrer" title="Ti è stato utile? Una bracciata di sostegno. Libera e facoltativa: l'accesso non dipende dalla donazione." aria-label="Tieni a galla l'app: donazione libera" hidden><span class="donate-heart">💙</span><span class="donate-text"> Tieni a galla l'app</span></a>
     </div>
     <div class="file-badge" id="fileBadge"><span class="icon" id="fileBadgeIcon">⚠️</span><span id="fileBadgeText">Nessun file caricato</span></div>
     <details class="app-menu" id="appMenu">
@@ -1371,6 +1395,12 @@ let accessLinkRedeem = null;
 const HUMAN_CHECK_MS = 30*86400000;
 const HUMAN_ACTION = 'accesso';
 const MSG_INSERISCI_CODICE = 'Inserisci il codice ricevuto per consultare Orari·Batterie.';
+// Link PayPal.me per la donazione libera: finché è vuoto i pulsanti restano nascosti.
+const DONAZIONE_URL = '';
+if(/^https:\/\/(www\.)?paypal\.me\/[\w.-]+\/?$/i.test(DONAZIONE_URL)){
+  document.querySelectorAll('.donate-link').forEach(a=>{ a.href = DONAZIONE_URL; a.hidden = false; });
+  document.getElementById('accessDonate').hidden = false;
+}
 localStorage.removeItem('op_unlocked');
 
 function impostaAdmin(attivo, uid){
