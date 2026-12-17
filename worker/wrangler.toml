@@ -1,0 +1,12 @@
+name = "orari-turnstile"
+main = "turnstile-worker.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "swimstarttime"
+FIREBASE_DATABASE_URL = "https://swimstarttime-default-rtdb.europe-west1.firebasedatabase.app"
+ALLOWED_ORIGINS = "https://swimstarttime.web.app,https://swimstarttime.firebaseapp.com"
+
+# Secrets (mai in questo file):
+#   npx wrangler secret put TURNSTILE_SECRET
+#   npx wrangler secret put FIREBASE_SERVICE_ACCOUNT
