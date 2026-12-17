@@ -344,6 +344,7 @@ Basta modificare `public/index.html` e rilanciare `firebase deploy` (o solo `fir
 /accessControl
   enabled (bool, predefinito assente/false), nextNumber, activityCleanupAt, activityLastClearedAt
   /humanCheck: enabled (bool), siteKey, workerUrl   # verifica Turnstile, impostata dal pannello
+  /donation: enabled (bool, assente = true), url    # pulsante donazione PayPal.Me, impostato dal pannello
 
 /humanChecks/{uid}             # ora (ms) dell'ultima verifica Turnstile; scritto solo dal Worker
 
