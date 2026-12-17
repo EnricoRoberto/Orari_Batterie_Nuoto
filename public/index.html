@@ -152,9 +152,10 @@ html.access-locked,html.access-locked body{overflow:hidden!important;}
 .donate-heart{display:inline-block;}
 @keyframes donateBeat{0%,100%{transform:scale(1);}50%{transform:scale(1.25);}}
 .access-donate{margin-top:18px; padding-top:14px; border-top:1px dashed var(--line);}
+.donate-ask{font-weight:500; opacity:.85;}
 @media (max-width:600px){
-  .brand-title .donate-btn{margin-left:auto; width:38px; height:38px; padding:0; justify-content:center; flex:none;}
-  .brand-title .donate-text{display:none;}
+  .brand-title{flex-wrap:wrap; row-gap:10px;}
+  .brand-title .donate-btn{flex:1 0 100%; justify-content:center; white-space:normal; text-align:center;}
 }
 .access-gate .access-donate-title{margin:0 0 8px; color:var(--text); font-weight:700; font-size:14px;}
 .access-gate .access-donate-note{margin:8px 0 0; font-size:11.5px;}
@@ -786,7 +787,7 @@ footer.hint{
       <div>
         <h1>Orari<span class="tick">·</span>Batterie</h1>
       </div>
-      <a class="donate-btn donate-link" target="_blank" rel="noopener noreferrer" title="Ti è stato utile? Una bracciata di sostegno. Libera e facoltativa: l'accesso non dipende dalla donazione." aria-label="Tieni a galla l'app: donazione libera" hidden><span class="donate-heart">💙</span><span class="donate-text"> Tieni a galla l'app</span></a>
+      <a class="donate-btn donate-link" target="_blank" rel="noopener noreferrer" title="Ti è stato utile? Una bracciata di sostegno. Libera e facoltativa: l'accesso non dipende dalla donazione." hidden><span class="donate-heart">💙</span><span class="donate-text"><span class="donate-ask">Ti è stato utile?</span> Tieni a galla l'app</span></a>
     </div>
     <div class="file-badge" id="fileBadge"><span class="icon" id="fileBadgeIcon">⚠️</span><span id="fileBadgeText">Nessun file caricato</span></div>
     <details class="app-menu" id="appMenu">
@@ -906,6 +907,20 @@ footer.hint{
         <p class="wide" id="accessHumanStatusText" role="status"></p>
         <p class="wide">Chi apre la pagina spunta la casella una volta ogni 30 giorni per dispositivo; gli amministratori sono esenti. Configura prima Cloudflare e il Worker come indicato in DEPLOY.md: all’attivazione ti verrà chiesta una prova.</p>
       </div>
+      <div class="access-manager-status" style="margin-top:14px;">
+        <label style="display:flex;align-items:center;gap:8px;font-weight:700;">
+          <input type="checkbox" id="accessDonationEnabled" style="width:20px;height:20px;">
+          Pulsante donazione 💙 (PayPal.Me)
+        </label>
+      </div>
+      <div class="access-manager-form">
+        <label class="wide">Link PayPal.Me
+          <input id="accessDonationUrl" type="url" autocomplete="off" spellcheck="false" maxlength="200" placeholder="https://paypal.me/NomeUtente">
+        </label>
+        <button class="btn small primary wide" id="accessDonationSave" type="button">Salva pulsante donazione</button>
+        <p class="wide" id="accessDonationStatusText" role="status"></p>
+        <p class="wide">La donazione è libera e non influisce su codici e accessi. Il cambio vale subito per tutti, senza ripubblicare il sito.</p>
+      </div>
       <div class="access-manager-form">
         <label>Quanti codici generare
           <input id="accessGenerateCount" type="number" min="1" max="100" value="1">
@@ -966,6 +981,7 @@ footer.hint{
       <p>L'Amministratore genera i codici, può indicare un nome/soprannome e facoltativamente un telefono, condividerli, rinnovarli, sostituirli o revocarli. La scadenza è una data fissa annuale oppure un numero di giorni dall'attivazione. Il campo canone e la scadenza per evento non sono attivi.</p>
       <p>Il registro è visibile solo all'Amministratore. Il destinatario e il canale di condivisione sono inseriti manualmente: il sito registra l'avvio della condivisione, ma non può verificare consegna o lettura. L'accesso con codice resta disattivato finché l'Amministratore non lo abilita.</p>
             <p>Se l'Amministratore attiva anche la <b>Verifica “non sono un robot”</b>, prima di tutto compare la casella di Cloudflare Turnstile: basta spuntarla una volta ogni 30 giorni su ciascun dispositivo. Cancellando i dati del browser la verifica viene richiesta di nuovo.</p>
+      <p>Il pulsante <b>💙 Tieni a galla l'app</b> apre una donazione libera su PayPal: è facoltativa e non influisce su codici e accessi. L'Amministratore può nasconderlo o cambiarne il link in <b>🔑 Gestione accessi</b>.</p>
 
       <h3>Come si calcolano gli orari</h3>
       <p>Se una batteria non si disputa, chi può modificare gli orari può toccare il pulsante con il <b>cronometro ⏱</b> accanto a <b>dettaglio</b>. La batteria resta in elenco come <b>Esclusa</b>, con l'orario vuoto e la riga scura e barrata, e il cronometro appare barrato in rosso. Il calcolo passa direttamente da una batteria attiva alla successiva, rispettando gli orari manuali. Tocca di nuovo il cronometro barrato per reinserirla: se nel frattempo non hai cambiato il programma, ritrovi gli stessi orari. Se cambi il numero di corsie, vengono create nuove batterie, tutte attive.</p>
@@ -1395,12 +1411,21 @@ let accessLinkRedeem = null;
 const HUMAN_CHECK_MS = 30*86400000;
 const HUMAN_ACTION = 'accesso';
 const MSG_INSERISCI_CODICE = 'Inserisci il codice ricevuto per consultare Orari·Batterie.';
-// Link PayPal.me per la donazione libera: finché è vuoto i pulsanti restano nascosti.
-const DONAZIONE_URL = 'https://paypal.me/OrariBatterie';
-if(/^https:\/\/(www\.)?paypal\.me\/[\w.-]+\/?$/i.test(DONAZIONE_URL)){
-  document.querySelectorAll('.donate-link').forEach(a=>{ a.href = DONAZIONE_URL; a.hidden = false; });
-  document.getElementById('accessDonate').hidden = false;
+// Pulsante donazione libera: attivazione e link si impostano da Gestione accessi (accessControl/donation).
+// Senza impostazione salvata vale il link predefinito; finché la lettura non arriva i pulsanti restano nascosti.
+const DONAZIONE_URL_PREDEFINITO = 'https://paypal.me/OrariBatterie';
+const LINK_DONAZIONE_RE = /^https:\/\/(www\.)?paypal\.me\/[\w.-]+\/?$/i;
+function applicaDonazione(cfg){
+  const c = cfg || {};
+  const url = typeof c.url === 'string' && c.url.trim() ? c.url.trim() : DONAZIONE_URL_PREDEFINITO;
+  const attivo = c.enabled !== false && LINK_DONAZIONE_RE.test(url);
+  document.querySelectorAll('.donate-link').forEach(a=>{
+    if(attivo) a.href = url; else a.removeAttribute('href');
+    a.hidden = !attivo;
+  });
+  document.getElementById('accessDonate').hidden = !attivo;
 }
+db.ref('accessControl/donation').on('value', snap=>applicaDonazione(snap.val()), err=>console.warn('Lettura impostazione donazione fallita:', err));
 localStorage.removeItem('op_unlocked');
 
 function impostaAdmin(attivo, uid){
@@ -1927,6 +1952,7 @@ document.getElementById('btnAccessManager').addEventListener('click', async ()=>
   document.getElementById('accessManagerModal').classList.add('show');
   mostraStatoGestioneAccessi('');
   caricaImpostazioniUmano();
+  caricaImpostazioniDonazione();
   await renderGestioneAccessi();
 });
 document.getElementById('accessManagerClose').addEventListener('click', ()=>document.getElementById('accessManagerModal').classList.remove('show'));
@@ -2165,6 +2191,41 @@ document.getElementById('accessHumanSave').addEventListener('click', async ()=>{
   }catch(err){
     console.error('Salvataggio verifica umano/robot fallito:', err);
     mostraStatoUmano(accessoNegatoDaRegole(err) ? 'Non è stato possibile salvare l’impostazione.' : 'Prova non riuscita, impostazione non salvata. ' + (err.message || ''), true);
+  }finally{ button.disabled = false; }
+});
+
+function mostraStatoDonazione(message, isError){
+  const el = document.getElementById('accessDonationStatusText');
+  el.textContent = message || '';
+  el.style.color = isError ? 'var(--danger)' : 'var(--text-dim)';
+}
+async function caricaImpostazioniDonazione(){
+  mostraStatoDonazione('');
+  try{
+    const cfg = (await accessControlRef.child('donation').once('value')).val() || {};
+    document.getElementById('accessDonationEnabled').checked = cfg.enabled !== false;
+    document.getElementById('accessDonationUrl').value = typeof cfg.url === 'string' && cfg.url ? cfg.url : DONAZIONE_URL_PREDEFINITO;
+  }catch(err){
+    console.error('Lettura impostazione donazione fallita:', err);
+    mostraStatoDonazione('Non è stato possibile leggere l’impostazione della donazione.', true);
+  }
+}
+document.getElementById('accessDonationSave').addEventListener('click', async ()=>{
+  if(!UNLOCKED) return;
+  const button = document.getElementById('accessDonationSave');
+  const enabled = document.getElementById('accessDonationEnabled').checked;
+  const url = document.getElementById('accessDonationUrl').value.trim();
+  if((enabled || url) && !LINK_DONAZIONE_RE.test(url)){
+    mostraStatoDonazione('Inserisci un link nel formato https://paypal.me/NomeUtente.', true);
+    return;
+  }
+  button.disabled = true;
+  try{
+    await accessControlRef.child('donation').set({enabled, url: url || null});
+    mostraStatoDonazione(enabled ? 'Pulsante donazione attivo e link salvato.' : 'Pulsante donazione nascosto a tutti.');
+  }catch(err){
+    console.error('Salvataggio impostazione donazione fallito:', err);
+    mostraStatoDonazione('Non è stato possibile salvare l’impostazione.', true);
   }finally{ button.disabled = false; }
 });
 
