@@ -1396,7 +1396,7 @@ const HUMAN_CHECK_MS = 30*86400000;
 const HUMAN_ACTION = 'accesso';
 const MSG_INSERISCI_CODICE = 'Inserisci il codice ricevuto per consultare Orari·Batterie.';
 // Link PayPal.me per la donazione libera: finché è vuoto i pulsanti restano nascosti.
-const DONAZIONE_URL = '';
+const DONAZIONE_URL = 'https://paypal.me/OrariBatterie';
 if(/^https:\/\/(www\.)?paypal\.me\/[\w.-]+\/?$/i.test(DONAZIONE_URL)){
   document.querySelectorAll('.donate-link').forEach(a=>{ a.href = DONAZIONE_URL; a.hidden = false; });
   document.getElementById('accessDonate').hidden = false;
