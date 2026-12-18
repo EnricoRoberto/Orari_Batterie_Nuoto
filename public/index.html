@@ -126,7 +126,7 @@ html,body{overflow-x:clip;}
 .access-gate[hidden],.access-manager-form [hidden]{display:none!important;}
 html.access-locked,html.access-locked body{overflow:hidden!important;}
 .access-gate-card{
-  width:min(100%,420px); padding:28px 24px; text-align:center; background:#fff;
+  width:min(100%,420px); margin:auto 0; padding:28px 24px; text-align:center; background:#fff;
   border:2px solid var(--water); border-radius:16px; box-shadow:0 14px 40px rgba(10,25,35,.18);
 }
 .access-gate-logo{display:block; width:min(100%,280px); height:auto; margin:0 auto 20px;}
@@ -136,7 +136,20 @@ html.access-locked,html.access-locked body{overflow:hidden!important;}
   width:100%; min-height:48px; padding:10px 12px; border:1px solid var(--line); border-radius:8px;
   font:700 16px var(--mono); letter-spacing:.04em; text-align:center; text-transform:uppercase;
 }
-.access-gate .btn{width:100%; min-height:46px; margin-top:10px;}
+.access-gate .btn{width:100%; min-height:46px; margin-top:10px; justify-content:center;}
+.access-gate .btn:disabled{opacity:.6; cursor:wait;}
+.access-qr-or{display:flex; align-items:center; gap:12px; margin-top:10px; font-size:12px; color:var(--text-dim);}
+.access-qr-or::before,.access-qr-or::after{content:""; flex:1; height:1px; background:var(--line);}
+.access-gate .btn.access-qr-scan{color:var(--water-bright); border-color:var(--water); background:#EAF6FA; font-weight:700;}
+.access-qr-video{
+  display:block; width:min(100%,48vh); aspect-ratio:1; margin:auto; object-fit:cover;
+  border:2px solid var(--water); border-radius:12px; background:var(--lane-dark);
+}
+@media (max-height:740px){
+  .access-gate{padding:10px;}
+  .access-gate-card{padding:16px;}
+  .access-gate-logo{width:min(100%,210px); margin-bottom:12px;}
+}
 .access-gate-status{min-height:22px; margin:10px 0 0!important; font-size:13px;}
 .access-gate-status.error{color:var(--danger);}
 .access-gate-admin{display:inline-block; margin-top:16px; color:var(--water-bright); font-size:13px;}
@@ -789,7 +802,7 @@ footer.hint{
 <body>
 <div class="bg-logo" aria-hidden="true"><img src="bg-logo.png" alt=""></div>
 <div class="access-gate" id="accessGate" hidden>
-  <div class="access-gate-card" role="dialog" aria-modal="true" aria-labelledby="accessGateTitle">
+  <div class="access-gate-card" id="accessGateCard" role="dialog" aria-modal="true" aria-labelledby="accessGateTitle">
     <img class="access-gate-logo" src="header-logo.png" alt="Nuoto San Vito">
     <h2 id="accessGateTitle">Accesso riservato</h2>
     <p id="accessGateMessage">Inserisci il codice ricevuto per consultare Orari·Batterie.</p>
@@ -797,6 +810,13 @@ footer.hint{
     <form id="accessCodeForm">
       <input id="accessCodeInput" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="32" aria-label="Codice di accesso" placeholder="CODICE DI ACCESSO">
       <button class="btn primary" id="accessCodeSubmit" type="submit">Entra</button>
+      <div id="accessQrOption" hidden>
+        <div class="access-qr-or">oppure</div>
+        <button class="btn access-qr-scan" id="accessQrScan" type="button" aria-controls="accessQrScanner" aria-haspopup="dialog">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 13v4h4v4h4M21 13v3M13 21h2"/><path d="M5.5 6.5h2M16.5 6.5h2M5.5 17.5h2"/></svg>
+          Scansiona QR code
+        </button>
+      </div>
     </form>
     <p class="access-gate-status" id="accessGateStatus" role="status" aria-live="polite"></p>
     <p id="accessGateHint">Non hai un codice? Chiedilo all'organizzazione.</p>
@@ -806,6 +826,12 @@ footer.hint{
       <p class="access-donate-note">Libera e facoltativa: l'accesso non dipende dalla donazione.</p>
     </div>
     <button class="access-gate-admin" id="accessGateAdmin" type="button">Accesso amministratore</button>
+  </div>
+  <div class="access-gate-card" id="accessQrScanner" role="dialog" aria-modal="true" aria-labelledby="accessQrScanTitle" aria-describedby="accessQrScanStatus" hidden>
+    <h2 id="accessQrScanTitle">Scansiona QR code</h2>
+    <p id="accessQrScanStatus" role="status" aria-live="polite"></p>
+    <video id="accessQrVideo" class="access-qr-video" autoplay muted playsinline aria-label="Anteprima della fotocamera"></video>
+    <button class="btn ghost" id="accessQrCancel" type="button">Annulla e torna al codice</button>
   </div>
 </div>
 
@@ -1053,7 +1079,7 @@ footer.hint{
       <p>Il registro è visibile solo all'Amministratore. Il destinatario e il canale di condivisione sono inseriti manualmente: il sito registra l'avvio della condivisione, ma non può verificare consegna o lettura. L'accesso con codice resta disattivato finché l'Amministratore non lo abilita.</p>
             <p>Se l'Amministratore attiva anche la <b>Verifica “non sono un robot”</b>, prima di tutto compare la casella di Cloudflare Turnstile: basta spuntarla una volta ogni 30 giorni su ciascun dispositivo. Cancellando i dati del browser la verifica viene richiesta di nuovo.</p>
       <p>Il pulsante <b>💙 Tieni a galla l'app</b> apre una donazione libera su PayPal: è facoltativa e non influisce su codici e accessi. L'Amministratore può nasconderlo o cambiarne il link in <b>🔑 Gestione accessi</b>.</p>
-      <p><b>Accesso con QR code.</b> L'Amministratore può attivare in <b>🔑 Gestione accessi</b> un QR da appendere in bacheca: chi lo inquadra con la fotocamera entra per le ore impostate, senza digitare un codice. Ogni scansione crea un codice personale a tempo, che compare nell'elenco come “Via QR”. Il QR si può stampare, condividere in PDF o sostituire se circola troppo; l'accesso via QR si può disattivare in qualsiasi momento.</p>
+      <p><b>Accesso con QR code.</b> Se l'Amministratore lo ha attivato in <b>🔑 Gestione accessi</b>, nella pagina di accesso tocca <b>Scansiona QR code</b> sotto <b>Entra</b>, consenti l'uso della fotocamera e inquadra il QR in bacheca. Puoi anche usare la fotocamera del telefono e aprire il link. L'accesso vale per le ore impostate e compare nell'elenco come “Via QR”. L'Amministratore può stampare il QR, condividerlo in PDF, sostituirlo o disattivarlo.</p>
 
       <h3>Come si calcolano gli orari</h3>
       <p>Se una batteria non si disputa, chi può modificare gli orari può toccare il pulsante con il <b>cronometro ⏱</b> accanto a <b>dettaglio</b>. La batteria resta in elenco come <b>Esclusa</b>, con l'orario vuoto e la riga scura e barrata, e il cronometro appare barrato in rosso. Il calcolo passa direttamente da una batteria attiva alla successiva, rispettando gli orari manuali. Tocca di nuovo il cronometro barrato per reinserirla: se nel frattempo non hai cambiato il programma, ritrovi gli stessi orari. Se cambi il numero di corsie, vengono create nuove batterie, tutte attive.</p>
@@ -1754,6 +1780,23 @@ function qrSvg(qr, bordo = 4) {
 // ---- Accesso via QR: ingresso dal QR della bacheca ----
 // Il QR contiene un link con un segreto (?qr=...), non un codice: il Worker crea il codice a tempo per questo browser.
 const QR_TOKEN_RE = /^[A-Z2-9]{20,64}$/;
+function qrLink(stato){ return `${stato.siteUrl}?qr=${stato.token}`; }
+function indirizzoSitoQr(){
+  const url = new URL(window.location.href);
+  return url.origin + url.pathname.replace(/index\.html$/, '');
+}
+function tokenDaScansioneQr(testo){
+  // Accetta solo i link generati per questa app, anche sull'altro dominio Firebase. Non aprire mai l'URL letto.
+  const siti = [indirizzoSitoQr(), `https://${firebaseConfig.projectId}.web.app/`, `https://${firebaseConfig.authDomain}/`];
+  for(const siteUrl of siti){
+    const prefisso = qrLink({siteUrl, token:''});
+    if(testo.startsWith(prefisso)){
+      const token = testo.slice(prefisso.length);
+      return QR_TOKEN_RE.test(token) ? token : null;
+    }
+  }
+  return null;
+}
 const QR_ERRORI = {
   qr_invalid:'Questo QR non è più valido: è stato sostituito. Cerca quello aggiornato oppure chiedi un codice all’organizzazione.',
   qr_disabled:'L’accesso con QR non è attivo in questo momento. Chiedi un codice all’organizzazione.',
@@ -1763,23 +1806,164 @@ const QR_ERRORI = {
 let QR_PENDING = null;
 // Ultimo rifiuto del QR: resta sul gate anche se una verifica concorrente rilegge lo stato.
 let QR_MESSAGGIO = '';
+function memorizzaQr(token){
+  QR_PENDING = token;
+  QR_MESSAGGIO = '';
+  try{ sessionStorage.setItem('qrPending', token); }catch(err){ console.warn('QR disponibile solo fino al ricaricamento della pagina:', err); }
+}
 function svuotaQr(){
   QR_PENDING = null;
   try{ sessionStorage.removeItem('qrPending'); }catch(_){}
 }
 (function acquisisciQr(){
   const url = new URL(window.location.href);
-  let token = null;
   if(url.searchParams.has('qr')){
-    token = String(url.searchParams.get('qr') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const token = String(url.searchParams.get('qr') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     url.searchParams.delete('qr');
     history.replaceState(null, '', url.pathname + url.search + url.hash);
-    try{ sessionStorage.setItem('qrPending', token); }catch(_){}
+    memorizzaQr(token);
   }else{
-    try{ token = sessionStorage.getItem('qrPending'); }catch(_){}
+    try{ QR_PENDING = sessionStorage.getItem('qrPending'); }catch(_){}
   }
-  QR_PENDING = token;
 })();
+
+// La fotocamera si apre solo su richiesta. I fotogrammi vengono letti sul dispositivo.
+let scansioneQr = null;
+let jsQrLoader = null;
+function caricaJsQr(){
+  if(!jsQrLoader){
+    jsQrLoader = new Promise((resolve, reject)=>{
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+      script.integrity = 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx';
+      script.crossOrigin = 'anonymous';
+      script.referrerPolicy = 'no-referrer';
+      script.onload = ()=>typeof window.jsQR === 'function' ? resolve(window.jsQR) : reject(new Error('Lettore QR non disponibile'));
+      script.onerror = ()=>{ script.remove(); reject(new Error('Impossibile caricare il lettore QR')); };
+      document.head.appendChild(script);
+    }).catch(err=>{ jsQrLoader = null; throw err; });
+  }
+  return jsQrLoader;
+}
+
+async function creaLettoreQr(){
+  let nativo = null;
+  if(window.BarcodeDetector){
+    try{
+      if((await BarcodeDetector.getSupportedFormats()).includes('qr_code')) nativo = new BarcodeDetector({formats:['qr_code']});
+    }catch(err){ console.warn('Lettore QR nativo non disponibile, uso jsQR:', err); }
+  }
+  const frame = document.createElement('canvas');
+  frame.width = frame.height = 512;
+  const ctx = frame.getContext('2d', {willReadFrequently:true});
+  return async video=>{
+    const lato = Math.min(video.videoWidth, video.videoHeight);
+    if(!lato || video.readyState < 2) return null;
+    // Stesso ritaglio quadrato visibile nell'anteprima (object-fit: cover).
+    ctx.drawImage(video, (video.videoWidth-lato)/2, (video.videoHeight-lato)/2, lato, lato, 0, 0, frame.width, frame.height);
+    if(nativo){
+      try{ return (await nativo.detect(frame))[0]?.rawValue; }
+      catch(err){ console.warn('Lettura nativa non riuscita, uso jsQR:', err); nativo = null; }
+    }
+    const leggi = await caricaJsQr();
+    const pixel = ctx.getImageData(0, 0, frame.width, frame.height);
+    return leggi(pixel.data, pixel.width, pixel.height, {inversionAttempts:'dontInvert'})?.data;
+  };
+}
+
+function chiudiScannerQr(errore){
+  if(!scansioneQr) return;
+  const stream = scansioneQr.stream;
+  scansioneQr = null;
+  const video = document.getElementById('accessQrVideo');
+  video.pause();
+  if(stream) stream.getTracks().forEach(t=>t.stop());
+  video.srcObject = null;
+  document.getElementById('accessQrScanner').hidden = true;
+  document.getElementById('accessGateCard').hidden = false;
+  document.getElementById('accessQrScan').focus({preventScroll:true});
+  if(errore){
+    const status = document.getElementById('accessGateStatus');
+    status.textContent = errore;
+    status.classList.add('error');
+  }
+}
+
+function mostraOpzioneQr(attiva){
+  document.getElementById('accessQrOption').hidden = !attiva;
+  if(!attiva) chiudiScannerQr(QR_ERRORI.qr_disabled);
+  const status = document.getElementById('accessGateStatus');
+  if(attiva && status.textContent === QR_ERRORI.qr_disabled){
+    status.textContent = '';
+    status.classList.remove('error');
+  }
+}
+
+async function avviaScansioneQr(){
+  if(scansioneQr || accessLinkRedeem || !auth.currentUser || ACCESS_ALLOWED) return;
+  if(document.getElementById('accessCodeForm').hidden || document.getElementById('accessQrOption').hidden) return;
+  const sessione = scansioneQr = {stream:null};
+  const video = document.getElementById('accessQrVideo');
+  const stato = document.getElementById('accessQrScanStatus');
+  const status = document.getElementById('accessGateStatus');
+  status.textContent = '';
+  status.classList.remove('error');
+  document.getElementById('accessGateCard').hidden = true;
+  document.getElementById('accessQrScanner').hidden = false;
+  stato.textContent = 'Consenti l’uso della fotocamera per leggere il QR.';
+  document.getElementById('accessQrCancel').focus();
+  if(!navigator.mediaDevices?.getUserMedia){
+    chiudiScannerQr('Fotocamera non disponibile in questo browser. Usa la fotocamera del telefono per aprire il QR oppure inserisci il codice.');
+    return;
+  }
+  let token = null;
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}, audio:false});
+    // Il permesso può arrivare dopo Annulla o dopo l'avvio di una nuova scansione.
+    if(scansioneQr !== sessione){ stream.getTracks().forEach(t=>t.stop()); return; }
+    sessione.stream = stream;
+    video.srcObject = stream;
+    stream.getVideoTracks()[0].addEventListener('ended', ()=>{
+      if(scansioneQr === sessione) chiudiScannerQr('La fotocamera si è fermata. Riprova o inserisci il codice.');
+    });
+    await video.play();
+    if(scansioneQr !== sessione) return;
+    const leggi = await creaLettoreQr();
+    if(scansioneQr !== sessione) return;
+    stato.textContent = 'Inquadra il QR di Orari·Batterie nel riquadro.';
+    while(scansioneQr === sessione){
+      const testo = await leggi(video);
+      if(scansioneQr !== sessione) return;
+      if(testo){
+        token = tokenDaScansioneQr(testo);
+        if(token) break;
+        const avviso = 'Questo non è un QR di accesso. Inquadra quello di Orari·Batterie.';
+        if(stato.textContent !== avviso) stato.textContent = avviso;
+      }
+      await new Promise(resolve=>setTimeout(resolve, 180));
+    }
+  }catch(err){
+    if(scansioneQr !== sessione) return;
+    console.warn('Scansione QR non riuscita:', err);
+    const errori = {
+      NotAllowedError:'Consenti la fotocamera nelle impostazioni del browser e riprova, oppure inserisci il codice.',
+      NotFoundError:'Nessuna fotocamera trovata. Inserisci il codice di accesso.',
+      NotReadableError:'Fotocamera non disponibile. Chiudi le altre app che la usano e riprova.'
+    };
+    chiudiScannerQr(errori[err.name] || 'Impossibile avviare il lettore QR. Riprova o inserisci il codice.');
+    return;
+  }
+  if(scansioneQr !== sessione) return;
+  chiudiScannerQr();
+  memorizzaQr(token);
+  mostraAccessoNegato('Accesso con QR in corso…', '', 'qr');
+  await verificaAccesso(auth.currentUser);
+}
+document.getElementById('accessQrScan').addEventListener('click', avviaScansioneQr);
+document.getElementById('accessQrCancel').addEventListener('click', ()=>chiudiScannerQr());
+document.addEventListener('keydown', e=>{ if(e.key === 'Escape') chiudiScannerQr(); });
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) chiudiScannerQr(); });
+window.addEventListener('pagehide', ()=>chiudiScannerQr());
 
 async function riscattaQr(){
   const user = auth.currentUser;
@@ -2003,12 +2187,14 @@ function mostraAccessoNegato(messaggio, errore, modo){
   if(accessProfileWatchRef) accessProfileWatchRef.off('value');
   clearInterval(accessExpiryTimer);
   const umano = modo === 'umano';
+  const nascondiForm = umano || modo === 'qr';
+  if(nascondiForm) chiudiScannerQr();
   // Una nuova verifica che porta allo stesso stato non deve cancellare l'esito dell'ultimo tentativo.
-  const stessoStato = !document.getElementById('accessGate').hidden && document.getElementById('accessGateMessage').textContent === messaggio && document.getElementById('accessCodeForm').hidden === umano;
+  const stessoStato = !document.getElementById('accessGate').hidden && document.getElementById('accessGateMessage').textContent === messaggio && document.getElementById('accessCodeForm').hidden === nascondiForm;
   if(!umano) rimuoviWidgetUmano();
   document.getElementById('accessHumanBox').hidden = !umano;
-  document.getElementById('accessCodeForm').hidden = umano;
-  document.getElementById('accessGateHint').hidden = umano;
+  document.getElementById('accessCodeForm').hidden = nascondiForm;
+  document.getElementById('accessGateHint').hidden = nascondiForm;
   document.getElementById('accessGateTitle').textContent = umano ? 'Verifica di sicurezza' : 'Accesso riservato';
   document.getElementById('accessGate').hidden = false;
   document.documentElement.classList.add('access-locked');
@@ -2028,6 +2214,7 @@ function mostraAccessoNegato(messaggio, errore, modo){
 
 function consentiAccessoPagina(){
   ACCESS_ALLOWED = true;
+  chiudiScannerQr();
   svuotaQr();
   QR_MESSAGGIO = '';
   rimuoviWidgetUmano();
@@ -2087,7 +2274,7 @@ async function verificaAccesso(user, forza){
     }
     if(QR_PENDING !== null && profiloValido) svuotaQr();
     if(QR_PENDING !== null && !profiloValido){
-      mostraAccessoNegato('Accesso con QR in corso…');
+      mostraAccessoNegato('Accesso con QR in corso…', '', 'qr');
       accessLinkRedeem = riscattaQr();
       try{ await accessLinkRedeem; }finally{ accessLinkRedeem = null; }
       return;
@@ -2176,9 +2363,10 @@ async function riscattaCodice(rawCode){
   }
   const status = document.getElementById('accessGateStatus');
   const submit = document.getElementById('accessCodeSubmit');
+  const scan = document.getElementById('accessQrScan');
   status.textContent = 'Verifica del codice…';
   status.classList.remove('error');
-  submit.disabled = true;
+  submit.disabled = scan.disabled = true;
   try{
     const publicSnap = await db.ref('accessCodes/' + code + '/public').once('value');
     const info = publicSnap.val();
@@ -2264,7 +2452,7 @@ async function riscattaCodice(rawCode){
     console.error('Riscatto codice fallito:', err);
     status.textContent = 'Impossibile verificare il codice. Controlla la connessione e riprova.';
     status.classList.add('error');
-  }finally{ submit.disabled = false; }
+  }finally{ submit.disabled = scan.disabled = false; }
 }
 
 document.getElementById('accessCodeForm').addEventListener('submit', e=>{
@@ -2289,7 +2477,10 @@ async function verificaAdmin(user){
   }
   impostaAdmin(false);
 }
+const accessQrEnabledRef = db.ref('accessQr/enabled');
 auth.onAuthStateChanged(user=>{
+  accessQrEnabledRef.off('value');
+  mostraOpzioneQr(false);
   if(!user){
     mostraAccessoNegato('Connessione al servizio di accesso…');
     auth.signInAnonymously().catch(err=>{
@@ -2304,6 +2495,10 @@ auth.onAuthStateChanged(user=>{
   if(accessHumanRef) accessHumanRef.off('value');
   accessHumanRef = db.ref('accessControl/humanCheck');
   accessHumanRef.on('value', ()=>pianificaVerificaAccesso(user));
+  accessQrEnabledRef.on('value', snap=>mostraOpzioneQr(snap.val() === true), err=>{
+    console.warn('Lettura dello stato di accesso QR non riuscita:', err);
+    mostraOpzioneQr(false);
+  });
   db.ref('.info/serverTimeOffset').once('value').then(s=>{ window.__accessServerOffset = Number(s.val()) || 0; }).catch(()=>{});
   verificaAdmin(user);
 });
@@ -2672,7 +2867,6 @@ function mostraStatoQr(message, isError){
   el.style.color = isError ? 'var(--danger)' : 'var(--text-dim)';
 }
 function qrOreTesto(ore){ return Number(ore) === 1 ? '1 ora' : `${ore} ore`; }
-function qrLink(stato){ return `${stato.siteUrl}?qr=${stato.token}`; }
 function qrSito(stato){ try{ return new URL(stato.siteUrl).host; }catch(_){ return ''; } }
 function qrDataStampa(stato){
   const quando = Number(stato.rotatedAt);
@@ -2682,10 +2876,6 @@ function nuovoTokenQr(){
   const bytes = new Uint8Array(26);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, b=>ACCESS_CODE_ALPHABET[b % ACCESS_CODE_ALPHABET.length]).join('');
-}
-function indirizzoSitoQr(){
-  const url = new URL(window.location.href);
-  return url.origin + url.pathname.replace(/index\.html$/, '');
 }
 function qrImmagineUrl(){
   return indirizzoWorkerValido(QR_WORKER) ? QR_WORKER.replace(/\/+$/, '') + '/qr.svg' : '';
