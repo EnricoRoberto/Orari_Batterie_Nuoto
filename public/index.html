@@ -615,6 +615,14 @@ table.batterie th.col-num{width:84px;}
 table.batterie th.col-ora{width:128px;}
 table.batterie th.col-azioni{width:150px;}
 tr.atleti-detail td{padding:0 8px 14px 8px; border-bottom:1px solid rgba(30,74,102,.35);}
+/* Batteria con il dettaglio aperto: riga e dettaglio uniti in una cornice azzurra */
+tr.batteria-row.aperta:not(.current){background:#D7EEF5;}
+tr.batteria-row.aperta:not(.current) td, tr.batteria-row.aperta:not(.current) .batteria-numero{color:var(--text);}
+tr.batteria-row.aperta > td{border-top:3px solid var(--water); border-bottom:0;}
+tr.batteria-row.aperta > td:first-child{border-left:3px solid var(--water);}
+tr.batteria-row.aperta > td:last-child{border-right:3px solid var(--water);}
+tr.batteria-row.aperta .expand-btn{background:var(--water); border-color:var(--water); color:#FFFFFF;}
+tr.atleti-detail > td{background:#EAF6FA; border:3px solid var(--water); border-top:0;}
 .ordine-batteria{display:flex; align-items:center; gap:6px; padding:6px 0; font-size:12px; color:var(--text-dim);}
 .ordine-batteria .btn[aria-pressed="true"]{background:var(--water); border-color:var(--water); color:white; font-weight:700; text-decoration:underline;}
 table.atleti-detail-table{
@@ -5113,19 +5121,20 @@ function render(){
         const rowId = `row_${key}`;
         const detailId = `detail_${key}`;
         const perCorsia = dettagliPerCorsia.has(detailId);
-        html += `<tr class="batteria-row ${isPast?'past':''} ${isCurrent?'current':''} ${b.esclusa?'esclusa':''}" id="${rowId}">
+        const aperta = detailId===OPEN_DETAIL_ID;
+        html += `<tr class="batteria-row ${isPast?'past':''} ${isCurrent?'current':''} ${b.esclusa?'esclusa':''} ${aperta?'aperta':''}" id="${rowId}">
           <td class="batteria-numero">${escapeHtml(b.numero)}<span class="tot">/${escapeHtml(b.totale)}</span>${b.esclusa?'<span class="stato-esclusa">Esclusa</span>':''}</td>
           <td>${b.esclusa?'':`<input type="time" class="orario-input ${b.manuale?'manual':''}" value="${fmtHM(orarioDate)}"
               ${!canEdit()?'disabled':''}
               onchange="onOrarioEdit(${pIdx},${eIdx},${bIdx},this.value)">`}</td>
           <td class="n-atleti">${escapeHtml(b.atleti.length)}<span class="parola-corsie"> corsie</span></td>
-          <td><div class="azioni-batteria"><button type="button" class="expand-btn" onclick="toggleDetail('${detailId}')">dettaglio</button>
+          <td><div class="azioni-batteria"><button type="button" class="expand-btn" aria-expanded="${aperta}" onclick="toggleDetail('${detailId}')">dettaglio</button>
             ${canEdit()?`<button type="button" class="btn-esclusione ${b.esclusa?'esclusa':''}" ${esclusioneInSalvataggio?'disabled':''}
               title="${b.esclusa?'Batteria esclusa: tocca per ripristinarla':'Tocca per non elaborare questa batteria'}"
               aria-label="${b.esclusa?'Ripristina batteria':'Non elaborare batteria'}"
               onclick="cambiaEsclusione(${pIdx},${eIdx},${bIdx})">${ICONA_CRONOMETRO}</button>`:''}</div></td>
         </tr>
-        <tr class="atleti-detail" id="${detailId}" style="display:${detailId===OPEN_DETAIL_ID?'table-row':'none'};"><td colspan="4">
+        <tr class="atleti-detail" id="${detailId}" style="display:${aperta?'table-row':'none'};"><td colspan="4">
           <div class="ordine-batteria" role="group" aria-label="Ordina atleti per">
             <span>Ordina per:</span>
             <button type="button" class="btn small" data-ordine="tempo" aria-pressed="${!perCorsia}" onclick="ordinaDettaglio(${pIdx},${eIdx},${bIdx},false)">Tempo</button>
@@ -5174,19 +5183,30 @@ function ordinaDettaglio(pIdx,eIdx,bIdx,perCorsia){
   el.querySelector('.atleti-detail-table tbody').innerHTML = righeDettaglioAtleti(b.atleti, STATE.meta.corsie, perCorsia);
 }
 
+function segnaDettaglioAperto(id, aperto){
+  const row = document.getElementById(id.replace(/^detail_/, 'row_'));
+  if(!row) return;
+  row.classList.toggle('aperta', aperto);
+  const btn = row.querySelector('.expand-btn');
+  if(btn) btn.setAttribute('aria-expanded', String(aperto));
+}
+
 function toggleDetail(id){
   const el = document.getElementById(id);
   if(!el) return;
   if(OPEN_DETAIL_ID === id){
     el.style.display = 'none';
+    segnaDettaglioAperto(id, false);
     OPEN_DETAIL_ID = null;
     return;
   }
   if(OPEN_DETAIL_ID){                   // ne apro un altro: chiudo il precedente
     const prev = document.getElementById(OPEN_DETAIL_ID);
     if(prev) prev.style.display = 'none';
+    segnaDettaglioAperto(OPEN_DETAIL_ID, false);
   }
   el.style.display = 'table-row';
+  segnaDettaglioAperto(id, true);
   OPEN_DETAIL_ID = id;
 }
 
