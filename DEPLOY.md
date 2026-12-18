@@ -330,6 +330,53 @@ In caso di emergenza si può anche impostare `/accessControl/humanCheck/enabled`
 `false` dalla console Firebase. Per revocare l'accesso del Worker, eliminare la chiave
 dell'account di servizio dalla console Google Cloud.
 
+## Accesso con QR code (bacheca)
+
+Facoltativo e indipendente dai codici manuali. L'Amministratore attiva in
+**🔑 Gestione accessi → Accesso con QR code** un QR da stampare o condividere in PDF: chi lo
+inquadra con la fotocamera entra per le ore impostate (campo valido solo per i QR), senza
+digitare nulla. Il QR contiene il link `https://swimstarttime.web.app/?qr=<segreto>`, **non**
+un codice. Alla scansione il Worker (`POST /qr`) verifica l'ID token Firebase, confronta il
+segreto con quello attuale (`/accessQr`), applica la verifica "non sono un robot" se attiva e
+crea per quel browser un codice a tempo in `/accessCodes` con `source: "qr"` ed etichetta
+**Via QR**; chi ha già un accesso valido non ne riceve un secondo.
+
+Prerequisiti: Worker Cloudflare configurato (stessa sezione di Turnstile) e **indirizzo del
+Worker salvato** nel pannello (anche con la verifica robot spenta).
+
+### Aggiornamento una tantum (rispetto alla versione senza QR)
+
+1. **Worker**: Cloudflare → Workers & Pages → `orari-turnstile` → *Edit code*, sostituire
+   il contenuto con `worker/turnstile-worker.js` → *Deploy*. Variabili e Secret restano.
+2. Solo **dopo**, pubblicare `public/index.html` e `database.rules.json` con il workflow
+   GitHub (le regole aggiungono il nodo `/accessQr`, leggibile e scrivibile solo
+   dall'Amministratore).
+3. Nel pannello attivare **Accesso con QR code**, scegliere le ore e premere **Salva durata**.
+
+### Uso
+
+- **Stampa / Condividi PDF / Scarica PDF**: il PDF (A4) ha titolo, QR, durata dell'accesso e
+  data del QR; su telefono "Condividi PDF" apre il foglio di condivisione (WhatsApp, e-mail…),
+  altrimenti il file viene scaricato.
+- **Immagine per la piscina**: il pannello mostra l'indirizzo `…workers.dev/qr.svg`. È
+  un'immagine pubblica che mostra sempre il QR attuale (cache circa 30 secondi): la piscina la
+  inserisce una sola volta e non serve ripubblicare dopo una sostituzione. Con il QR
+  disattivato mostra "Accesso via QR non attivo".
+- **Sostituisci QR**: genera un nuovo segreto; il vecchio QR smette subito di funzionare. Gli
+  accessi già emessi restano validi fino alla scadenza.
+- **Disattivare** (spunta): nessuna nuova scansione dà accesso; chi è già dentro resta.
+- **Revoca accessi QR già emessi**: blocca subito chi è entrato. Se il QR è ancora attivo,
+  potrà rientrare scansionando di nuovo: per bloccare davvero disattiva o sostituisci il QR.
+- **Elimina QR scaduti o revocati**: ripulisce l'elenco (ogni scansione crea un record).
+  L'elenco ha un filtro Tutti / Solo manuali / Solo via QR.
+
+### Limiti noti
+
+Un QR si può fotografare e inoltrare, e se pubblicato su un sito non prova la presenza fisica
+in piscina: serve a rendere comodo l'ingresso, non a garantirlo. Con la verifica "non sono un
+robot" attiva, chi vuole ottenere molti accessi deve superare Turnstile per ogni browser.
+Se il QR circola troppo, usare **Sostituisci QR**.
+
 ## Aggiornare l'app in futuro
 Basta modificare `public/index.html` e rilanciare `firebase deploy` (o solo `firebase deploy --only hosting` se non tocchi le regole DB).
 
@@ -348,9 +395,12 @@ Basta modificare `public/index.html` e rilanciare `firebase deploy` (o solo `fir
 
 /humanChecks/{uid}             # ora (ms) dell'ultima verifica Turnstile; scritto solo dal Worker
 
+/accessQr                      # accesso via QR; solo Amministratore (contiene il segreto del QR)
+  enabled (bool), hours (1-720), token (segreto del QR), siteUrl, rotatedAt
+
 /accessCodes/{code}            # leggibile e gestibile solo dall'Amministratore
-  label, contactName, phone facoltativo, createdAt
-  /public: status, expiryMode, expiresAt, annualDate, durationDays
+  label, contactName, phone facoltativo, createdAt, source ("qr" se creato dal QR; assente per i codici manuali)
+  /public: status, expiryMode ("annual", "duration" o "hours" per i QR), expiresAt, annualDate, durationDays, durationHours
   /claim: uid, activatedAt, expiresAt  # scritto una volta dal browser che riscatta il codice
   /events/{id}: type, at, code, recipient, channel, dettagli
   /attempts/{uid}: type, at             # un tentativo registrato per UID/codice
