@@ -39,6 +39,17 @@
         }
       }
     },
+    "accessQr": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase()",
+      ".validate": "newData.hasChildren(['enabled', 'hours', 'token', 'siteUrl'])",
+      "enabled": { ".validate": "newData.isBoolean()" },
+      "hours": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 720 && newData.val() % 1 === 0" },
+      "token": { ".validate": "newData.isString() && newData.val().matches(/^[A-Z2-9]{20,64}$/)" },
+      "siteUrl": { ".validate": "newData.isString() && newData.val().length <= 200 && newData.val().matches(/^https?:\\/\\/[A-Za-z0-9.:-]+(\\/[A-Za-z0-9._~%\\/-]*)?$/)" },
+      "rotatedAt": { ".validate": "newData.isNumber()" },
+      "$other": { ".validate": false }
+    },
     "accessUsers": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === root.child('config/adminPass').val().toLowerCase())",
