@@ -3978,6 +3978,31 @@ function raggruppaBatterie(atleti, corsie){
 
 function addMinutes(date, min){ return new Date(date.getTime() + min*60000); }
 
+/* ---------- Orari della gara: sempre nel fuso Europe/Rome ----------
+   indipendenti dal fuso del dispositivo; ore saltate/ripetute del cambio
+   dell'ora legale gestite come Date su un dispositivo impostato su Roma. */
+const FMT_ROMA = new Intl.DateTimeFormat('it-IT', { timeZone:'Europe/Rome', hourCycle:'h23',
+  year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit' });
+function partiRoma(date){
+  const p = { year:NaN, month:NaN, day:NaN, hour:NaN, minute:NaN, second:NaN };
+  if(isNaN(date)) return p;
+  FMT_ROMA.formatToParts(date).forEach(x=>{ if(x.type in p) p[x.type] = parseInt(x.value,10); });
+  p.hour %= 24;
+  return p;
+}
+function offsetRoma(t){
+  const p = partiRoma(new Date(t));
+  return Date.UTC(p.year, p.month-1, p.day, p.hour, p.minute, p.second) - Math.floor(t/1000)*1000;
+}
+// istante dell'ora di Roma indicata (mese 1-12)
+function istanteRoma(anno, mese, giorno, ore, minuti){
+  const locale = Date.UTC(anno, mese-1, giorno, ore, minuti);
+  if(!Number.isFinite(locale)) return new Date(NaN);
+  const prima = offsetRoma(locale - 86400000), dopo = offsetRoma(locale + 86400000);
+  const validi = [prima, dopo].map(o=>locale-o).filter(t=>offsetRoma(t) === locale-t);
+  return new Date(validi.length ? Math.min(...validi) : locale-prima);
+}
+
 /* ---------- Tempo standard per gli S.T. (metodo "durata") ----------
    90° percentile dei tempi in archivio per distanza, stile, sesso e categoria;
    in mancanza: tempo d'iscrizione più lento della specialità; poi tabella fissa. */
@@ -4067,14 +4092,15 @@ function costruisciMeeting(eventiRaw, corsie){
 }
 
 function parseDataOra(data, ora){
-  // data: DD-MM-YYYY, ora: HH:MM
+  // data: DD-MM-YYYY, ora: HH:MM (ora di Roma)
   const [dd,mm,yyyy] = data.split('-');
   const [HH,MM] = ora.split(':');
-  return new Date(parseInt(yyyy,10), parseInt(mm,10)-1, parseInt(dd,10), parseInt(HH,10), parseInt(MM,10), 0);
+  return istanteRoma(parseInt(yyyy,10), parseInt(mm,10), parseInt(dd,10), parseInt(HH,10), parseInt(MM,10));
 }
 
 function fmtHM(date){
-  return String(date.getHours()).padStart(2,'0')+':'+String(date.getMinutes()).padStart(2,'0');
+  const p = partiRoma(date);
+  return String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');
 }
 
 // ricalcola in place gli orari di TUTTE le batterie non manuali di una parte,
@@ -5696,7 +5722,7 @@ maintenanceRef.on('value', snap=>{
 
 document.getElementById('btnWipeMonitor').addEventListener('click', async ()=>{
   if(!UNLOCKED) return;
-  if(!confirm('Cancellare TUTTI i PDF caricati (di tutti gli utenti), TUTTI gli atleti monitorati e resettare le impostazioni ai valori di default? Operazione irreversibile.')) return;
+  if(!confirm('Cancellare TUTTI i PDF caricati (di tutti gli utenti) e TUTTI gli atleti monitorati? Le impostazioni delle gare (corsie, stacchi, metodo di calcolo, piscina) tornano ai valori di default; elenco piscine, modalità multi-utente e archivio risultati non cambiano. Operazione irreversibile.')) return;
 
   const errori = [];
   async function tentativo(nome, promessa){
@@ -5710,7 +5736,7 @@ document.getElementById('btnWipeMonitor').addEventListener('click', async ()=>{
   await tentativo('banner manutenzione', maintenanceRef.set({ ts: Date.now(), operatore: getOperatore() }));
   await tentativo('log modifiche', pushAuditLog({
     tipo:'pulizia_totale',
-    dettaglio:'Pulizia totale: rimossi tutti i PDF/sessioni (condivisa e multi-utente) e tutti gli atleti monitorati; impostazioni resettate ai default.',
+    dettaglio:'Pulizia totale: rimossi tutti i PDF/sessioni (condivisa e multi-utente) e tutti gli atleti monitorati; impostazioni delle gare tornate ai default (elenco piscine e modalità multi-utente invariati).',
     timestamp:new Date().toISOString(), operatore:getOperatore()
   }));
 
@@ -5741,6 +5767,7 @@ function stopRealtimeListeners(){
   realtimeListenersStarted = false;
   settingsGlobalRef.off('value');
   if(sessionRef) sessionRef.off('value');
+  sessionRef = null; // al prossimo avvio attachSettingsListener deve riagganciare la sessione
   auditLogRef.off('value');
   maintenanceRef.off('value');
   monitoratiRef.off('value');
@@ -5764,9 +5791,9 @@ async function onOrarioEdit(parteIdx, eventoIdx, battIdx, nuovoValoreHM){
   const b = parte.eventi[eventoIdx].batterie[battIdx];
   if(b.esclusa) return;
   const vecchio = b.orario;
-  const d = new Date(b.orario);
+  const giorno = partiRoma(new Date(b.orario));
   const [HH,MM] = nuovoValoreHM.split(':');
-  d.setHours(parseInt(HH,10), parseInt(MM,10), 0, 0);
+  const d = istanteRoma(giorno.year, giorno.month, giorno.day, parseInt(HH,10), parseInt(MM,10));
   b.orario = d.toISOString();
   b.manuale = true;
 
@@ -5931,12 +5958,10 @@ window.addEventListener('scroll', ()=>{
 /* ============================================================
    RENDER
    ============================================================ */
+// istante attuale (al secondo): gli orari delle batterie sono istanti assoluti,
+// confrontabili qualunque sia il fuso del dispositivo
 function nowRome(){
-  const fmt = new Intl.DateTimeFormat('en-US', {timeZone:'Europe/Rome', hour12:false,
-    year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
-  const parts = fmt.formatToParts(new Date());
-  const get = t=>parts.find(p=>p.type===t).value;
-  return new Date(`${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}:${get('second')}`);
+  return new Date(Math.floor(Date.now()/1000)*1000);
 }
 
 function fmtDataIt(dataStr){
