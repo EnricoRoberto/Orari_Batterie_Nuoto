@@ -45,9 +45,12 @@ distribuzione da **Distribuisci > Gestisci distribuzioni**, mantenendo lo
 stesso URL `/exec`. Modificare soltanto il codice nell'editor non aggiorna
 la versione pubblicata.
 
-Finche' `FED_APPS_SCRIPT_URL` e' vuoto, il sito pubblico mostra un errore
-esplicito di configurazione. Il server Python locale continua a funzionare
-per le prove. I proxy pubblici precedenti non vengono piu' utilizzati.
+Con `FED_APPS_SCRIPT_URL` valorizzato, come nella versione attuale, tutti i
+download dei PDF passano da Apps Script, anche con la pagina aperta in locale.
+Solo se la costante e' vuota il sito pubblico mostra un errore esplicito di
+configurazione e la pagina aperta da `http://127.0.0.1:8765` o
+`http://localhost:8765` usa il server Python locale (`/fed-pdf`).
+I proxy pubblici precedenti non vengono piu' utilizzati.
 
 ### Parametri e controlli
 
@@ -106,8 +109,11 @@ provinciale, FIN e Propaganda), l'esclusione dei doppioni e le classifiche.
 ## Prova locale dei PDF Federnuoto
 
 Avvia `python test_server.py` dalla cartella del progetto e apri
-`http://127.0.0.1:8765/?dataTest=2026-11-20`. Il server locale scarica i PDF
-dal sito Federnuoto per consentire all'app di elaborarli direttamente. La data
+`http://127.0.0.1:8765/?dataTest=2026-11-20`. Il server locale serve la
+cartella `public`. Con `FED_APPS_SCRIPT_URL` valorizzato, come nella versione
+attuale, i PDF vengono scaricati comunque tramite il servizio Google Apps
+Script; il percorso `/fed-pdf` del server locale, che li scarica direttamente
+dal sito Federnuoto, viene usato solo se la costante è vuota. La data
 simulata riguarda solo la ricerca; il caricamento usa comunque il database
 Firebase configurato e può sostituire la gara della sessione corrente.
 Questo server è solo per la prova locale e non viene pubblicato su Firebase Hosting.
@@ -349,12 +355,19 @@ Worker salvato** nel pannello (anche con la verifica robot spenta).
 1. **Worker**: Cloudflare → Workers & Pages → `orari-turnstile` → *Edit code*, sostituire
    il contenuto con `worker/turnstile-worker.js` → *Deploy*. Variabili e Secret restano.
 2. Solo **dopo**, pubblicare `public/index.html` e `database.rules.json` con il workflow
-   GitHub (le regole aggiungono il nodo `/accessQr`, leggibile e scrivibile solo
-   dall'Amministratore).
+   GitHub. Se il Worker gestisce già i QR, per aggiungere il lettore sulla pagina di accesso
+   bastano questi due file. Gli utenti autenticati da Firebase (anche in forma anonima)
+   possono leggere solo `/accessQr/enabled`, non il token né il resto delle impostazioni.
 3. Nel pannello attivare **Accesso con QR code**, scegliere le ore e premere **Salva durata**.
 
 ### Uso
 
+- **Scansiona QR code**: quando il QR è attivo, nella pagina di accesso sotto **Entra**
+  l'utente può aprire la fotocamera e inquadrare il QR senza cambiare pagina. Serve HTTPS
+  e il consenso del browser. La lettura avviene sul dispositivo, con `BarcodeDetector` o,
+  se non disponibile, con jsQR 1.4.0 caricato da jsDelivr. I fotogrammi non vengono inviati
+  al server. **Annulla** riporta al codice manuale. Resta possibile aprire il link del QR
+  dalla fotocamera del telefono.
 - **Stampa / Condividi PDF / Scarica PDF**: il PDF (A4) ha titolo, QR, durata dell'accesso e
   data del QR; su telefono "Condividi PDF" apre il foglio di condivisione (WhatsApp, e-mail…),
   altrimenti il file viene scaricato.
@@ -395,8 +408,9 @@ Basta modificare `public/index.html` e rilanciare `firebase deploy` (o solo `fir
 
 /humanChecks/{uid}             # ora (ms) dell'ultima verifica Turnstile; scritto solo dal Worker
 
-/accessQr                      # accesso via QR; solo Amministratore (contiene il segreto del QR)
-  enabled (bool), hours (1-720), token (segreto del QR), siteUrl, rotatedAt
+/accessQr                      # configurazione riservata all'Amministratore
+  enabled (bool)               # solo questo campo è leggibile anche dagli utenti autenticati
+  hours (1-720), token (segreto del QR), siteUrl, rotatedAt
 
 /accessCodes/{code}            # leggibile e gestibile solo dall'Amministratore
   label, contactName, phone facoltativo, createdAt, source ("qr" se creato dal QR; assente per i codici manuali)
