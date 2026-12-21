@@ -631,9 +631,17 @@ tr.batteria-row.current td:first-child::before{
 .btn-esclusione.esclusa{color:var(--text-faint); border-color:#D32F2F;}
 .btn-esclusione.esclusa .barra{display:inline;}
 .btn-esclusione:disabled{opacity:.5; cursor:wait;}
+.orario-cella{display:flex; align-items:center; gap:6px;}
+.btn-now{
+  flex:0 0 auto; height:36px; padding:0 10px; box-sizing:border-box;
+  background:#FFFFFF; border:1.5px solid var(--water); border-radius:6px; color:var(--water-bright);
+  font-family:var(--sans); font-size:13px; font-weight:700; white-space:nowrap; cursor:pointer;
+}
+.btn-now:hover{background:#EAF6FA;}
 table.batterie{table-layout:fixed;}
 table.batterie th.col-num{width:84px;}
 table.batterie th.col-ora{width:128px;}
+table.batterie.con-now th.col-ora{width:200px;}
 table.batterie th.col-azioni{width:150px;}
 tr.atleti-detail td{padding:0 8px 14px 8px; border-bottom:1px solid rgba(30,74,102,.35);}
 /* Batteria con il dettaglio aperto: riga e dettaglio uniti in una cornice azzurra */
@@ -677,6 +685,9 @@ table.atleti-detail-table td.t.no-time{color:var(--text-faint); font-weight:500;
   table.batterie th{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; letter-spacing:0;}
   table.batterie th.col-num{width:46px;}
   table.batterie th.col-ora{width:98px;}
+  table.batterie.con-now th.col-ora{width:98px;}
+  .orario-cella{flex-direction:column; align-items:flex-start; gap:4px;}
+  .btn-now{width:90px; padding:0;}
   .parola-corsie{display:none;}
   table.batterie th.col-azioni{width:122px;}
   table.batterie th, table.batterie td{padding-left:4px; padding-right:4px;}
@@ -776,7 +787,7 @@ footer.hint{
   }
   .print-header-title{background:#1B6F94; color:#fff; padding:8px 14px; font-size:16px; font-weight:800;}
   .print-header-info{padding:8px 14px; font-size:12.5px; color:#000;}
-  header.app, .banner, .monitor-search, .lane-rope, .toolbar, .settings-panel, .expand-btn, .btn-esclusione, .last-edit, footer.hint{display:none !important;}
+  header.app, .banner, .monitor-search, .lane-rope, .toolbar, .settings-panel, .expand-btn, .btn-esclusione, .btn-now, .last-edit, footer.hint{display:none !important;}
   section.block{border:1px solid #999; break-inside:avoid;}
   .evento-titolo{color:#000;}
   tr.batteria-row.current{background:#eee;}
@@ -1082,6 +1093,7 @@ footer.hint{
       <p><b>Accesso con QR code.</b> Se l'Amministratore lo ha attivato in <b>🔑 Gestione accessi</b>, nella pagina di accesso tocca <b>Scansiona QR code</b> sotto <b>Entra</b>, consenti l'uso della fotocamera e inquadra il QR in bacheca. Puoi anche usare la fotocamera del telefono e aprire il link. L'accesso vale per le ore impostate e compare nell'elenco come “Via QR”. L'Amministratore può stampare il QR, condividerlo in PDF, sostituirlo o disattivarlo.</p>
 
       <h3>Come si calcolano gli orari</h3>
+      <p>Chi può modificare gli orari trova accanto all'orario di ogni batteria il pulsante <b>▶&#xFE0E; Now</b>: quando la batteria parte, toccalo e conferma. L'ora del tocco, con i secondi, diventa l'orario della batteria e le batterie successive vengono ricalcolate, come dopo una modifica manuale. Il pulsante funziona solo il giorno della gara; l'orario si può sempre correggere anche a mano.</p>
       <p>Se una batteria non si disputa, chi può modificare gli orari può toccare il pulsante con il <b>cronometro ⏱</b> accanto a <b>dettaglio</b>. La batteria resta in elenco come <b>Esclusa</b>, con l'orario vuoto e la riga scura e barrata, e il cronometro appare barrato in rosso. Il calcolo passa direttamente da una batteria attiva alla successiva, rispettando gli orari manuali. Tocca di nuovo il cronometro barrato per reinserirla: se nel frattempo non hai cambiato il programma, ritrovi gli stessi orari. Se cambi il numero di corsie, vengono create nuove batterie, tutte attive.</p>
       <p>Con il metodo <b>Durata batterie + stacchi</b> (predefinito) l'inizio di una batteria è: inizio della batteria precedente (o orario ufficiale della parte, se è la prima) + durata della batteria precedente + stacco batteria + stacco specialità quando cambia specialità.</p>
       <p>La durata è il tempo d'iscrizione dell'atleta più lento. Se nella batteria c'è almeno un <b>S.T.</b> (senza tempo), si usa il maggiore tra questo e un tempo standard: il 90° percentile dei risultati in archivio per stessa distanza, stile, sesso e categoria; se in archivio non ci sono dati, il tempo più lento iscritto alla specialità o, in mancanza, una stima fissa.</p>
@@ -4103,6 +4115,11 @@ function fmtHM(date){
   return String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');
 }
 
+function fmtHMS(date){
+  const p = partiRoma(date);
+  return [p.hour, p.minute, p.second].map(n=>String(n).padStart(2,'0')).join(':');
+}
+
 // ricalcola in place gli orari di TUTTE le batterie non manuali di una parte,
 // rispettando le ancore (batterie manuali). Ritorna true se sfora mezzanotte.
 // metodo "classico": inizio = precedente + stacco batteria OPPURE stacco specialità.
@@ -5787,13 +5804,19 @@ function syncSettingsFields(){
    ============================================================ */
 async function onOrarioEdit(parteIdx, eventoIdx, battIdx, nuovoValoreHM){
   if(!canEdit()) return;
-  const parte = STATE.meeting[parteIdx];
-  const b = parte.eventi[eventoIdx].batterie[battIdx];
+  const b = STATE.meeting[parteIdx].eventi[eventoIdx].batterie[battIdx];
   if(b.esclusa) return;
-  const vecchio = b.orario;
   const giorno = partiRoma(new Date(b.orario));
   const [HH,MM] = nuovoValoreHM.split(':');
   const d = istanteRoma(giorno.year, giorno.month, giorno.day, parseInt(HH,10), parseInt(MM,10));
+  await fissaOrarioBatteria(parteIdx, eventoIdx, battIdx, d, 'orario', `${fmtHM(new Date(b.orario))} → ${fmtHM(d)}`);
+}
+
+// la batteria diventa un'ancora all'istante d; le ancore successive della parte
+// vengono annullate e i loro orari ricalcolati
+async function fissaOrarioBatteria(parteIdx, eventoIdx, battIdx, d, tipo, dettaglio){
+  const parte = STATE.meeting[parteIdx];
+  const b = parte.eventi[eventoIdx].batterie[battIdx];
   b.orario = d.toISOString();
   b.manuale = true;
 
@@ -5806,11 +5829,34 @@ async function onOrarioEdit(parteIdx, eventoIdx, battIdx, nuovoValoreHM){
   document.getElementById('bannerSforamento').classList.toggle('show', sforato);
 
   STATE.lastEdit = {
-    tipo:'orario',
-    dettaglio:`${parte.eventi[eventoIdx].specialita} — batteria ${b.numero}/${b.totale}: ${fmtHM(new Date(vecchio))} → ${fmtHM(d)}`,
+    tipo,
+    dettaglio:`${parte.eventi[eventoIdx].specialita} — batteria ${b.numero}/${b.totale}: ${dettaglio}`,
     timestamp:new Date().toISOString(), operatore:getOperatore()
   };
   await salvaSessione();
+}
+
+// pulsante "Now": l'ora di partenza è quella del tocco (allineata al server Firebase),
+// non quella della conferma
+async function onPartenzaNow(parteIdx, eventoIdx, battIdx){
+  if(!canEdit()) return;
+  const istante = new Date(Math.floor(oraServerApp()/1000)*1000);
+  const parte = STATE.meeting[parteIdx];
+  const ev = parte.eventi[eventoIdx], b = ev.batterie[battIdx];
+  if(b.esclusa) return;
+  const oggi = partiRoma(istante);
+  const [gg, mm, aaaa] = String(parte.data).split('-').map(n=>parseInt(n,10));
+  if(gg !== oggi.day || mm !== oggi.month || aaaa !== oggi.year){
+    alert(`“Now” registra l’ora attuale: si può usare solo il giorno della gara (${String(parte.data).split('-').join('/')}).`);
+    return;
+  }
+  const ora = fmtHMS(istante);
+  if(!confirm(`Partenza della batteria ${b.numero}/${b.totale} — ${ev.specialita}\nalle ${ora}?\n\nGli orari delle batterie successive verranno ricalcolati.`)) return;
+  try{
+    await fissaOrarioBatteria(parteIdx, eventoIdx, battIdx, istante, 'partenza', `partita alle ${ora} (prevista ${fmtHM(new Date(b.orario))})`);
+  }catch(err){
+    alert('Partenza non salvata: '+err.message);
+  }
 }
 
 async function cambiaEsclusione(parteIdx, eventoIdx, battIdx){
@@ -6060,7 +6106,7 @@ function render(){
       const nAtleti = ev.batterie.reduce((s,b)=>s+b.atleti.length,0);
       html += `<div class="evento">
         <div class="evento-titolo">${escapeHtml(ev.specialita)} <span class="badge-count">(${escapeHtml(nAtleti)} atleti · ${escapeHtml(ev.batterie.length)} batterie)</span></div>
-        <table class="batterie">
+        <table class="batterie${canEdit()?' con-now':''}">
           <thead><tr><th class="col-num">Batteria</th><th class="col-ora">Orario</th><th>Atleti</th><th class="col-azioni"></th></tr></thead>
           <tbody>`;
       ev.batterie.forEach((b,bIdx)=>{
@@ -6072,11 +6118,16 @@ function render(){
         const detailId = `detail_${key}`;
         const perCorsia = dettagliPerCorsia.has(detailId);
         const aperta = detailId===OPEN_DETAIL_ID;
+        const inputOrario = `<input type="time" class="orario-input ${b.manuale?'manual':''}" value="${fmtHM(orarioDate)}"
+              ${!canEdit()?'disabled':''}
+              onchange="onOrarioEdit(${pIdx},${eIdx},${bIdx},this.value)">`;
+        const cellaOrario = b.esclusa ? '' : !canEdit() ? inputOrario
+          : `<div class="orario-cella">${inputOrario}<button type="button" class="btn-now"
+              title="Registra adesso la partenza di questa batteria" aria-label="Partenza adesso della batteria ${escapeHtml(b.numero)}/${escapeHtml(b.totale)}"
+              onclick="onPartenzaNow(${pIdx},${eIdx},${bIdx})">▶&#xFE0E; Now</button></div>`;
         html += `<tr class="batteria-row ${isPast?'past':''} ${isCurrent?'current':''} ${b.esclusa?'esclusa':''} ${aperta?'aperta':''}" id="${rowId}">
           <td class="batteria-numero">${escapeHtml(b.numero)}<span class="tot">/${escapeHtml(b.totale)}</span>${b.esclusa?'<span class="stato-esclusa">Esclusa</span>':''}</td>
-          <td>${b.esclusa?'':`<input type="time" class="orario-input ${b.manuale?'manual':''}" value="${fmtHM(orarioDate)}"
-              ${!canEdit()?'disabled':''}
-              onchange="onOrarioEdit(${pIdx},${eIdx},${bIdx},this.value)">`}</td>
+          <td>${cellaOrario}</td>
           <td class="n-atleti">${escapeHtml(b.atleti.length)}<span class="parola-corsie"> corsie</span></td>
           <td><div class="azioni-batteria"><button type="button" class="expand-btn" aria-expanded="${aperta}" onclick="toggleDetail('${detailId}')">dettaglio</button>
             ${canEdit()?`<button type="button" class="btn-esclusione ${b.esclusa?'esclusa':''}" ${esclusioneInSalvataggio?'disabled':''}
