@@ -576,6 +576,15 @@ section.block{
 .evento-titolo .badge-count{
   font-family:var(--mono); font-size:11px; color:var(--text-faint); font-weight:500;
 }
+/* Evidenza a schermo di parti e specialità; la stampa resta invariata. */
+@media screen{
+  .parte-header{background:linear-gradient(180deg,#F3F7F9,#FFFFFF); border-bottom:1px solid var(--line); padding:14px 20px; margin-bottom:6px;}
+  .parte-header .titolo{font-size:19px; display:flex; align-items:center; gap:8px;}
+  .parte-header .titolo .n{background:var(--lane-dark); color:#F4B942; border-radius:8px; padding:1px 11px;}
+  .parte-header .orari{color:var(--text); font-size:13px;}
+  .evento{padding-top:12px;}
+  .evento-titolo{background:#DCEFF5; border-left:5px solid var(--water); border-radius:6px; padding:9px 12px; font-size:15px; margin-bottom:4px;}
+}
 
 table.batterie{width:100%; border-collapse:collapse; font-size:13px;}
 table.batterie th{
