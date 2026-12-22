@@ -397,8 +397,13 @@ header.app{
   border-bottom:1px solid var(--line);
   background:linear-gradient(180deg, rgba(11,36,54,.035), transparent);
 }
-.header-region{margin:0 0 12px; color:var(--water-bright); font-size:14px; font-weight:700; line-height:24px; white-space:nowrap; display:flex; align-items:center; justify-content:flex-start; gap:8px;}
+.header-region{margin:0 0 12px; color:var(--water-bright); font-size:14px; font-weight:700; line-height:24px; white-space:nowrap; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:8px; row-gap:4px;}
 .header-region img{height:24px; width:auto; display:block; flex:none; border-radius:3px;}
+.access-expiry{margin-left:auto; color:var(--text-dim); font-size:13px; font-weight:600;}
+.access-expiry[hidden]{display:none!important;}
+@media (max-width:700px){
+  .access-expiry{flex:1 0 100%; margin-left:0;}
+}
 @media (max-width:600px){
   .header-region{flex-wrap:wrap; white-space:normal; row-gap:4px;}
   .maintenance-toast{max-width:calc(100vw - 24px);}
@@ -847,7 +852,7 @@ footer.hint{
 </div>
 
 <header class="app">
-  <p class="header-region"><span>Prove regionali Friuli Venezia Giulia</span><img src="fvg-logo.png" alt="Friuli Venezia Giulia"></p>
+  <p class="header-region"><span>Prove regionali Friuli Venezia Giulia</span><img src="fvg-logo.png" alt="Friuli Venezia Giulia"><span class="access-expiry" id="accessExpiry" hidden></span></p>
   <div class="brand">
     <div class="brand-title">
       <img class="header-logo" src="header-logo.png" alt="Nuoto San Vito">
@@ -1085,7 +1090,7 @@ footer.hint{
       <p>Serve passare in <b>🛡️ Amministratore</b> inserendo la frase segreta (solo chi la conosce). Da lì puoi cambiare corsie/stacco tempi e correggere manualmente l'orario di una batteria: tutte quelle successive nella stessa parte si ricalcolano, anche se erano state modificate manualmente.</p>
 
       <h3>Accesso con codice per i tifosi</h3>
-      <p>Quando l'Amministratore attiva <b>Richiedi un codice per accedere</b> in <b>🔑 Gestione accessi</b>, il sito mostra una schermata con il logo Nuoto San Vito. Il codice ricevuto via WhatsApp, Telegram o altro vale per un solo browser e non richiede account personali. Se si cancellano i dati del browser o si cambia browser/telefono, chiedi all'Amministratore un nuovo codice.</p>
+      <p>Quando l'Amministratore attiva <b>Richiedi un codice per accedere</b> in <b>🔑 Gestione accessi</b>, il sito mostra una schermata con il logo Nuoto San Vito. Il codice ricevuto via WhatsApp, Telegram o altro vale per un solo browser e non richiede account personali. Se si cancellano i dati del browser o si cambia browser/telefono,       chiedi all'Amministratore un nuovo codice. Dopo l'accesso, in cima alla pagina compaiono data e ora di scadenza del proprio accesso.</p>
       <p>L'Amministratore genera i codici, può indicare un nome/soprannome e facoltativamente un telefono, condividerli, rinnovarli, sostituirli o revocarli. La scadenza è una data fissa annuale oppure un numero di giorni dall'attivazione. Il campo canone e la scadenza per evento non sono attivi.</p>
       <p>Il registro è visibile solo all'Amministratore. Il destinatario e il canale di condivisione sono inseriti manualmente: il sito registra l'avvio della condivisione, ma non può verificare consegna o lettura. L'accesso con codice resta disattivato finché l'Amministratore non lo abilita.</p>
             <p>Se l'Amministratore attiva anche la <b>Verifica “non sono un robot”</b>, prima di tutto compare la casella di Cloudflare Turnstile: basta spuntarla una volta ogni 30 giorni su ciascun dispositivo. Cancellando i dati del browser la verifica viene richiesta di nuovo.</p>
@@ -2191,7 +2196,19 @@ document.getElementById('accessHumanRetry').addEventListener('click', ()=>{
   if(auth.currentUser) verificaAccesso(auth.currentUser);
 });
 
+function mostraScadenzaAccesso(expiresAt){
+  const el = document.getElementById('accessExpiry');
+  const ms = Number(expiresAt) || 0;
+  if(ms > 0){
+    const fmt = new Intl.DateTimeFormat('it-IT', {timeZone:'Europe/Rome', day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+    const p = Object.fromEntries(fmt.formatToParts(new Date(ms)).map(x=>[x.type, x.value]));
+    el.textContent = `🔑 Accesso valido fino al ${p.day}/${p.month}/${p.year} alle ${p.hour}:${p.minute}`;
+  }
+  el.hidden = !(ms > 0);
+}
+
 function mostraAccessoNegato(messaggio, errore, modo){
+  mostraScadenzaAccesso(0);
   if(UNLOCKED && ADMIN_UID && auth.currentUser && auth.currentUser.uid === ADMIN_UID){ consentiAccessoPagina(); return; }
   ACCESS_ALLOWED = false;
   if(typeof stopRealtimeListeners === 'function') stopRealtimeListeners();
@@ -2259,6 +2276,7 @@ async function verificaAccesso(user, forza){
     if(superata()) return;
     if(enabledSnap.val() !== true){
       ACCESS_CODE = null;
+      mostraScadenzaAccesso(0);
       consentiAccessoPagina();
       return;
     }
@@ -2312,6 +2330,7 @@ async function verificaAccesso(user, forza){
     ACCESS_CODE = profile.code;
     consentiAccessoPagina();
     osservaStatoAccesso(profile.code, expiresAt);
+    mostraScadenzaAccesso(expiresAt);
   }catch(err){
     console.error('Verifica accesso fallita:', err);
     if(superata()) return;
