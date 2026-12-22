@@ -1464,25 +1464,28 @@ function computeSessionRef(){
   return MULTI_CLIENT ? db.ref('sessions/' + CLIENT_ID) : db.ref('session');
 }
 
+function applicaSessione(val){
+  const metaDefault = { fileName:null, uploadedAt:null, corsie:10, staccoBatteria:2, staccoSpecialita:1 };
+  if(!val){
+    STATE.meta = metaDefault;
+    STATE.meeting = [];
+    STATE.lastEdit = null;
+  } else {
+    STATE.meta = val.meta || metaDefault;
+    STATE.meeting = val.meeting || [];
+    normalizzaMeeting(STATE.meeting);
+    STATE.lastEdit = val.lastEdit || null;
+  }
+  syncSettingsFields();
+  render();
+}
+
 function attachSessionListener(){
   if(sessionRef) sessionRef.off('value');
   sessionRef = computeSessionRef();
   sessionRef.on('value', snap=>{
     if(SUPPRESS_REMOTE) return;
-    const val = snap.val();
-    const metaDefault = { fileName:null, uploadedAt:null, corsie:10, staccoBatteria:2, staccoSpecialita:1 };
-    if(!val){
-      STATE.meta = metaDefault;
-      STATE.meeting = [];
-      STATE.lastEdit = null;
-    } else {
-      STATE.meta = val.meta || metaDefault;
-      STATE.meeting = val.meeting || [];
-      normalizzaMeeting(STATE.meeting);
-      STATE.lastEdit = val.lastEdit || null;
-    }
-    syncSettingsFields();
-    render();
+    applicaSessione(snap.val());
   });
 }
 
@@ -4211,7 +4214,7 @@ let OPEN_DETAIL_ID = null; // id della riga dettaglio batteria aperta (sopravviv
 const dettagliPerCorsia = new Set();
 let garaDettagli = null;
 let SUPPRESS_REMOTE = false; // evita rimbalzi durante scrittura locale
-let esclusioneInSalvataggio = false;
+let ultimoToccoEsclusione = {chiave:'', ora:0};
 
 /* ============================================================
    UPLOAD PDF
@@ -5723,17 +5726,27 @@ auditLogRef.limitToLast(200).on('value', snap=>{
 /* ============================================================
    SYNC FIREBASE
    ============================================================ */
+// Il risultato si vede subito e il database conferma in background, anche con rete lenta.
+// Se la scrittura viene rifiutata si torna ai dati salvati e l'errore passa al chiamante.
 async function salvaSessione(modifiche = {}){
-  const {meta, meeting, lastEdit} = {...STATE, ...modifiche};
+  const prima = {meta:STATE.meta, meeting:STATE.meeting, lastEdit:STATE.lastEdit};
+  Object.assign(STATE, modifiche);
+  const {meta, meeting, lastEdit} = STATE;
   SUPPRESS_REMOTE = true;
   try{
-    await sessionRef.set({ meta, meeting, lastEdit });
-    Object.assign(STATE, modifiche);
+    const scrittura = sessionRef.set({ meta, meeting, lastEdit });
+    render();
+    await scrittura;
+  }catch(err){
+    if(ACCESS_ALLOWED){
+      try{ applicaSessione((await sessionRef.once('value')).val()); }
+      catch(_){ Object.assign(STATE, prima); render(); }
+    }
+    throw err;
   }finally{
     SUPPRESS_REMOTE = false;
   }
-  await pushAuditLog(lastEdit);
-  render();
+  pushAuditLog(lastEdit);
 }
 
 const monitoratiRootRef = db.ref('monitorati');
@@ -5837,7 +5850,11 @@ async function onOrarioEdit(parteIdx, eventoIdx, battIdx, nuovoValoreHM){
   const giorno = partiRoma(new Date(b.orario));
   const [HH,MM] = nuovoValoreHM.split(':');
   const d = istanteRoma(giorno.year, giorno.month, giorno.day, parseInt(HH,10), parseInt(MM,10));
-  await fissaOrarioBatteria(parteIdx, eventoIdx, battIdx, d, 'orario', `${fmtHM(new Date(b.orario))} → ${fmtHM(d)}`);
+  try{
+    await fissaOrarioBatteria(parteIdx, eventoIdx, battIdx, d, 'orario', `${fmtHM(new Date(b.orario))} → ${fmtHM(d)}`);
+  }catch(err){
+    alert('Orario non salvato: '+err.message);
+  }
 }
 
 // la batteria diventa un'ancora all'istante d; le ancore successive della parte
@@ -5888,7 +5905,11 @@ async function onPartenzaNow(parteIdx, eventoIdx, battIdx){
 }
 
 async function cambiaEsclusione(parteIdx, eventoIdx, battIdx){
-  if(!canEdit() || esclusioneInSalvataggio) return;
+  if(!canEdit()) return;
+  // un doppio tocco involontario non deve annullare subito la modifica appena fatta
+  const chiave = `${parteIdx}-${eventoIdx}-${battIdx}`, adesso = Date.now();
+  if(chiave === ultimoToccoEsclusione.chiave && adesso - ultimoToccoEsclusione.ora < 500) return;
+  ultimoToccoEsclusione = {chiave, ora:adesso};
   const meeting = STATE.meeting.slice();
   const parte = meeting[parteIdx] = structuredClone(meeting[parteIdx]);
   const ev = parte.eventi[eventoIdx], b = ev.batterie[battIdx];
@@ -5900,16 +5921,15 @@ async function cambiaEsclusione(parteIdx, eventoIdx, battIdx){
     tipo:'batteria', dettaglio:`${ev.specialita} — batteria ${b.numero}/${b.totale} ${b.esclusa?'esclusa':'ripristinata'}`,
     timestamp:new Date().toISOString(), operatore:getOperatore()
   };
-  esclusioneInSalvataggio = true;
-  document.querySelectorAll('.btn-esclusione').forEach(btn=>btn.disabled=true);
+  const banner = document.getElementById('bannerSforamento');
+  const bannerPrima = banner.classList.contains('show');
+  const salvataggio = salvaSessione({meeting, lastEdit});
+  banner.classList.toggle('show', sforato);
   try{
-    await salvaSessione({meeting, lastEdit});
-    document.getElementById('bannerSforamento').classList.toggle('show', sforato);
+    await salvataggio;
   }catch(err){
+    banner.classList.toggle('show', bannerPrima);
     alert('Modifica della batteria non salvata: '+err.message);
-  }finally{
-    esclusioneInSalvataggio = false;
-    document.querySelectorAll('.btn-esclusione').forEach(btn=>btn.disabled=false);
   }
 }
 
@@ -6158,7 +6178,7 @@ function render(){
           <td>${cellaOrario}</td>
           <td class="n-atleti">${escapeHtml(b.atleti.length)}<span class="parola-corsie"> corsie</span></td>
           <td><div class="azioni-batteria"><button type="button" class="expand-btn" aria-expanded="${aperta}" onclick="toggleDetail('${detailId}')">dettaglio</button>
-            ${canEdit()?`<button type="button" class="btn-esclusione ${b.esclusa?'esclusa':''}" ${esclusioneInSalvataggio?'disabled':''}
+            ${canEdit()?`<button type="button" class="btn-esclusione ${b.esclusa?'esclusa':''}"
               title="${b.esclusa?'Batteria esclusa: tocca per ripristinarla':'Tocca per non elaborare questa batteria'}"
               aria-label="${b.esclusa?'Ripristina batteria':'Non elaborare batteria'}"
               onclick="cambiaEsclusione(${pIdx},${eIdx},${bIdx})">${ICONA_CRONOMETRO}</button>`:''}</div></td>
